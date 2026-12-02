@@ -41,7 +41,7 @@ test('nilai kelas mengikuti bobot kelompok 70 dan 30', function () {
     expect($groups[1]['contribution'])->toBe(0.0);
 });
 
-test('quest tanpa kelompok tidak masuk nilai berbobot tetapi dilaporkan', function () {
+test('quest tanpa kelompok tidak dihitung ke nilai kelas tetapi dilaporkan', function () {
     $result = (new QuestGradeAggregator())->compute(
         [quest(1, 10, 1), quest(2, 10, 1), quest(3, 10)],
         [1 => 80, 2 => 80, 3 => 100],

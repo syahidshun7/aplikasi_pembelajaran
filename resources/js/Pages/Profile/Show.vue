@@ -564,7 +564,7 @@ onBeforeUnmount(() => {
                     >
                         <p class="portfolio-class-card__name">
                             {{ classItem.class_name }}
-                            <span v-if="classItem.weighted" class="portfolio-pill portfolio-pill--emerald">Berbobot</span>
+                            <span v-if="classItem.weighted" class="portfolio-pill portfolio-pill--emerald">Nilai kelompok</span>
                         </p>
                         <div class="portfolio-class-card__score">
                             <span class="portfolio-class-card__value">{{ classItem.average_grade ?? 0 }}%</span>

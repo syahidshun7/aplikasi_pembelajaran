@@ -62,7 +62,7 @@ function seedWeightedQuestGroupsForUser(User $student): StudyGroup
         ]);
     }
 
-    // Quest tanpa kelompok tidak boleh masuk nilai berbobot.
+    // Quest tanpa kelompok tidak boleh masuk nilai kelas.
     Quest::query()->create([
         'title' => 'Ungrouped Quest',
         'study_group_id' => $group->id,

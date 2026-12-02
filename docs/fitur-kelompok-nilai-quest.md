@@ -26,10 +26,10 @@ Siswa mendapat 100 di kelompok 1 dan 0 di kelompok 2 → nilai kelas 70.
 3. Nilai kelompok = rata-rata nilai quest di kelompok itu; quest yang belum dikerjakan bernilai 0 (sama dengan aturan rata-rata yang berlaku sekarang).
 4. Satu quest hanya boleh berada di satu kelompok.
 4a. Hanya quest bertipe **main** yang boleh masuk kelompok nilai. Quest optional tidak bisa dikelompokkan (assignment lama otomatis dibersihkan).
-5. Quest tanpa kelompok **tidak** masuk nilai berbobot; ditampilkan terpisah sebagai "tanpa kelompok" agar guru sadar.
+5. Quest tanpa kelompok **tidak** masuk nilai kelas; ditampilkan terpisah sebagai "tanpa kelompok" agar guru sadar.
 6. Jika kelas belum punya kelompok sama sekali, perhitungan kembali ke rata-rata datar seperti sekarang (kompatibel).
-7. Nilai per quest (`submissions.grade`) tidak berubah. Nilai kelas berbobot adalah nilai turunan dan tidak disimpan per submission.
-8. Nilai keseluruhan lintas kelas = rata-rata nilai kelas berbobot, ditimbang dengan jumlah quest tiap kelas. Jika tidak ada kelompok, hasilnya identik dengan rata-rata lama.
+7. Nilai per quest (`submissions.grade`) tidak berubah. Nilai kelas dari kelompok adalah nilai turunan dan tidak disimpan per submission.
+8. Nilai keseluruhan lintas kelas = rata-rata nilai kelas dari kelompok, ditimbang dengan jumlah quest tiap kelas. Jika tidak ada kelompok, hasilnya identik dengan rata-rata lama.
 9. Nilai performa kelas = (kehadiran × bobot kehadiran) + (nilai quest × bobot quest), dengan bobot kehadiran dapat diatur per kelas (`study_groups.attendance_weight_percent`, default 30%). Bobot quest otomatis 100% − bobot kehadiran.
 
 ## Skema
@@ -61,7 +61,7 @@ nilai_total    = Σ (nilai_kelas × jumlah_quest_kelas) / Σ jumlah_quest_kelas
 - Admin/mentor: panel "Kelompok nilai" di detail kelas (CRUD nama + bobot, indikator total bobot).
 - Admin/mentor: pilihan kelompok di form quest (hanya untuk quest kelas).
 - Mentor/admin: rincian nilai per kelompok di performa peserta kelas.
-- Siswa: rincian nilai per kelompok + nilai kelas berbobot di profil.
+- Siswa: rincian nilai per kelompok + nilai kelas dari kelompok di profil.
 
 ## Di luar cakupan (tahap ini)
 

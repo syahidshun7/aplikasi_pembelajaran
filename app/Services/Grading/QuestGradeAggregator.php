@@ -3,12 +3,12 @@
 namespace App\Services\Grading;
 
 /**
- * Menghitung nilai kelas dari quest, dengan dukungan kelompok berbobot.
+ * Menghitung nilai kelas dari quest, dengan dukungan kelompok nilai.
  *
  * Aturan (lihat docs/fitur-kelompok-nilai-quest.md):
  * - nilai kelompok = rata-rata nilai quest di kelompok itu; quest tanpa nilai = 0
  * - nilai kelas = Σ (nilai kelompok × bobot / 100)
- * - quest tanpa kelompok tidak masuk nilai berbobot, tetapi dilaporkan terpisah
+ * - quest tanpa kelompok tidak masuk nilai kelas, tetapi dilaporkan terpisah
  * - kelas tanpa kelompok memakai rata-rata datar (perilaku lama)
  * - nilai total lintas kelas = rata-rata nilai kelas, ditimbang jumlah quest kelas
  */
@@ -62,7 +62,7 @@ class QuestGradeAggregator
                     $warnings[] = "Bobot kelompok kelas {$classKey} berjumlah {$classResult['weight_total']}%, bukan 100%.";
                 }
                 if (($classResult['ungrouped_quest_count'] ?? 0) > 0) {
-                    $warnings[] = "Kelas {$classKey} memiliki {$classResult['ungrouped_quest_count']} quest tanpa kelompok yang tidak masuk nilai berbobot.";
+                    $warnings[] = "Kelas {$classKey} memiliki {$classResult['ungrouped_quest_count']} quest tanpa kelompok yang tidak dihitung ke nilai kelas.";
                 }
             }
 
