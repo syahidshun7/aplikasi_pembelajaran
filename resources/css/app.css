@@ -1,7 +1,8 @@
 /* 1. Import Font */
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 @import '@flaticon/flaticon-uicons/css/regular/rounded.css';
-@import '@flaticon/flaticon-uicons/css/solid/rounded.css';
+/* Solid icons are unused; skip their font/CSS payload to keep builds lighter. */
+/* @import '@flaticon/flaticon-uicons/css/solid/rounded.css'; */
 
 @tailwind base;
 @tailwind components;
