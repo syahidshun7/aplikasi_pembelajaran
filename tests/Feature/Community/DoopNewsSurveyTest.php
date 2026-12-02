@@ -55,13 +55,13 @@ test('admin can create a survey post and users get the survey renderer', functio
             ->where('post.category', 'survey')
             ->has('survey.questions', 10)
             ->has('survey.scale', 5)
-            ->where('survey.answers', null)
-            ->where('survey.score', null)
-            ->where('survey.can_view_results', false)
+            ->where('survey.submitted', false)
+            ->missing('survey.score')
+            ->missing('survey.interpretation')
             ->etc());
 });
 
-test('a user submits one response and resubmission updates the same row', function () {
+test('a user can submit only once and cannot change the stored answers', function () {
     $member = User::factory()->create(['role' => User::ROLE_USER]);
     $post = makeSurveyPostForTest(User::factory()->create(['role' => User::ROLE_ADMIN]));
 
@@ -76,13 +76,35 @@ test('a user submits one response and resubmission updates the same row', functi
 
     $this->actingAs($member)
         ->post(route('doopnews.survey.store', $post->slug), ['answers' => perfectSusAnswersForTest()])
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHas('message', 'Kamu sudah mengirim jawaban untuk survei ini.');
 
     $responses = SurveyResponse::where('doop_news_post_id', $post->id)->where('user_id', $member->id)->get();
 
     expect($responses)->toHaveCount(1)
-        ->and($responses->first()->sus_score)->toBe(100.0)
-        ->and($responses->first()->answers_json[1])->toBe(5);
+        ->and($responses->first()->sus_score)->toBe(50.0)
+        ->and($responses->first()->answers_json[1])->toBe(3);
+});
+
+test('submitted survey shows a confirmation without exposing the score', function () {
+    $member = User::factory()->create(['role' => User::ROLE_USER]);
+    $post = makeSurveyPostForTest(User::factory()->create(['role' => User::ROLE_ADMIN]));
+
+    $this->actingAs($member)
+        ->post(route('doopnews.survey.store', $post->slug), [
+            'answers' => perfectSusAnswersForTest(),
+        ])
+        ->assertRedirect();
+
+    $this->actingAs($member)->get(route('doopnews.show', $post->slug))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('DoopNews/Show', false)
+            ->where('survey.submitted', true)
+            ->missing('survey.score')
+            ->missing('survey.interpretation')
+            ->missing('survey.answers')
+            ->etc());
 });
 
 test('survey submission validates all ten answers', function () {

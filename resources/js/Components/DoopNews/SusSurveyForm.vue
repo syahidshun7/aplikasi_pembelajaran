@@ -1,29 +1,20 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 
 const props = defineProps({
     post: { type: Object, required: true },
     questions: { type: Array, default: () => [] },
     scale: { type: Array, default: () => [] },
-    initialAnswers: { type: Object, default: null },
-    score: { type: Number, default: null },
-    interpretation: { type: Object, default: null },
+    submitted: { type: Boolean, default: false },
     submittedAt: { type: String, default: null },
     isLight: { type: Boolean, default: false },
 });
 
 const form = useForm({
-    answers: Object.fromEntries(
-        props.questions.map((question) => [
-            question.number,
-            props.initialAnswers?.[question.number] ?? props.initialAnswers?.[String(question.number)] ?? null,
-        ]),
-    ),
+    answers: Object.fromEntries(props.questions.map((question) => [question.number, null])),
 });
 
-const hasSubmitted = computed(() => props.score !== null && props.score !== undefined);
-const isEditing = ref(!hasSubmitted.value);
 const answeredCount = computed(() => Object.values(form.answers).filter((value) => value !== null && value !== '').length);
 const remaining = computed(() => Math.max(0, props.questions.length - answeredCount.value));
 const isComplete = computed(() => props.questions.length > 0 && remaining.value === 0);
@@ -32,7 +23,6 @@ const progress = computed(() => (props.questions.length > 0 ? Math.round((answer
 const formatDate = (value) => value
     ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
     : '-';
-const formatScore = (value) => Number(value ?? 0).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 const isChosen = (number, value) => Number(form.answers[number]) === Number(value);
 
 const submit = () => {
@@ -42,17 +32,8 @@ const submit = () => {
 
     form.post(route('doopnews.survey.store', props.post.slug), {
         preserveScroll: true,
-        onSuccess: () => {
-            isEditing.value = false;
-        },
     });
 };
-
-watch(() => props.score, (value) => {
-    if (value !== null && value !== undefined) {
-        isEditing.value = false;
-    }
-});
 </script>
 
 <template>
@@ -62,23 +43,14 @@ watch(() => props.score, (value) => {
                 <p class="sus-card__kicker">System Usability Scale</p>
                 <h2 id="sus-card-title" class="sus-card__title">Petunjuk Pengisian:</h2>
             </div>
-            <div v-if="hasSubmitted" class="sus-card__score" :class="`sus-tone--${interpretation?.tone || 'neutral'}`">
-                <span>Skor SUS</span>
-                <strong>{{ formatScore(score) }}</strong>
-                <small>{{ interpretation?.label || '—' }}</small>
-            </div>
         </header>
 
-        <div v-if="hasSubmitted && !isEditing" class="sus-result" role="status">
-            <div class="sus-result__badge" :class="`sus-tone--${interpretation?.tone || 'neutral'}`">
-                <strong>{{ formatScore(score) }}</strong>
-                <span>dari 100</span>
-            </div>
-            <div class="sus-result__body">
-                <h3>{{ interpretation?.label || 'Sudah diisi' }}</h3>
-                <p>Terima kasih, jawaban kamu sudah tersimpan. Satu pengguna hanya memiliki satu respons per survei, tetapi kamu masih bisa memperbarui jawaban.</p>
-                <p class="sus-result__meta">Terakhir dikirim {{ formatDate(submittedAt) }}</p>
-                <button type="button" class="sus-button sus-button--ghost" @click="isEditing = true">Perbarui jawaban</button>
+        <div v-if="submitted" class="sus-confirmation" role="status">
+            <span class="sus-confirmation__icon" aria-hidden="true">✓</span>
+            <div>
+                <h3>Jawaban sudah terkirim</h3>
+                <p>Terima kasih. Jawabanmu sudah tersimpan dan tidak dapat diubah lagi.</p>
+                <p class="sus-confirmation__meta">Dikirim {{ formatDate(submittedAt) }}</p>
             </div>
         </div>
 
@@ -141,10 +113,10 @@ watch(() => props.score, (value) => {
 
             <div class="sus-actions">
                 <button type="submit" class="sus-button" :disabled="form.processing || !isComplete">
-                    {{ form.processing ? 'Mengirim...' : (hasSubmitted ? 'Perbarui jawaban' : 'Kirim jawaban') }}
+                    {{ form.processing ? 'Mengirim...' : 'Kirim jawaban' }}
                 </button>
                 <span v-if="!isComplete" class="sus-actions__hint">{{ remaining }} pernyataan belum dijawab</span>
-                <span v-else class="sus-actions__hint sus-actions__hint--ready">Semua pernyataan sudah dijawab.</span>
+                <span v-else class="sus-actions__hint sus-actions__hint--ready">Semua pernyataan sudah dijawab. Jawaban hanya bisa dikirim satu kali.</span>
             </div>
         </form>
     </section>
@@ -162,7 +134,6 @@ watch(() => props.score, (value) => {
     --sus-kicker: #fbbf24;
     --sus-accent: #22c7c7;
     --sus-accent-strong: #009999;
-    --sus-accent-soft: rgba(0, 153, 153, 0.12);
     --sus-danger: #fca5a5;
     --sus-success: #86efac;
     --sus-shadow: 8px 8px 0 rgba(0, 0, 0, 0.32);
@@ -185,7 +156,6 @@ watch(() => props.score, (value) => {
     --sus-kicker: #b77900;
     --sus-accent: #007f7f;
     --sus-accent-strong: #009999;
-    --sus-accent-soft: #e3f5f5;
     --sus-danger: #b91c1c;
     --sus-success: #047857;
     --sus-shadow: 8px 8px 0 rgba(32, 32, 32, 0.14);
@@ -214,35 +184,6 @@ watch(() => props.score, (value) => {
     color: var(--sus-heading);
     font-size: 12px;
     line-height: 1.6;
-    text-transform: uppercase;
-}
-
-.sus-card__score {
-    display: grid;
-    min-width: 110px;
-    justify-items: center;
-    border: 2px solid var(--tone, var(--sus-accent-strong));
-    background: var(--tone-soft, var(--sus-accent-soft));
-    padding: 0.6rem 0.9rem;
-    text-align: center;
-}
-
-.sus-card__score span {
-    color: var(--sus-muted);
-    font-size: 6px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-}
-
-.sus-card__score strong {
-    color: var(--tone, var(--sus-accent));
-    font-size: 18px;
-    line-height: 1.2;
-}
-
-.sus-card__score small {
-    color: var(--sus-text);
-    font-size: 7px;
     text-transform: uppercase;
 }
 
@@ -475,13 +416,6 @@ watch(() => props.score, (value) => {
     opacity: 0.55;
 }
 
-.sus-button--ghost {
-    border-color: var(--sus-border);
-    background: transparent;
-    box-shadow: none;
-    color: var(--sus-accent);
-}
-
 .sus-actions__hint {
     color: var(--sus-danger);
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
@@ -492,69 +426,50 @@ watch(() => props.score, (value) => {
     color: var(--sus-success);
 }
 
-.sus-result {
+.sus-confirmation {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1.25rem;
+    align-items: flex-start;
+    gap: 1rem;
     margin-top: 1rem;
     border: 1px solid var(--sus-line);
     background: var(--sus-panel);
     padding: 1rem;
 }
 
-.sus-result__badge {
-    display: grid;
-    min-width: 120px;
-    justify-items: center;
-    border: 2px solid var(--tone, var(--sus-accent-strong));
-    background: var(--tone-soft, var(--sus-accent-soft));
-    padding: 0.85rem 1rem;
-    text-align: center;
+.sus-confirmation__icon {
+    display: inline-flex;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--sus-success);
+    border-radius: 50%;
+    color: var(--sus-success);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-size: 20px;
+    line-height: 1;
 }
 
-.sus-result__badge strong {
-    color: var(--tone, var(--sus-accent));
-    font-size: 26px;
-    line-height: 1.1;
-}
-
-.sus-result__badge span {
-    color: var(--sus-muted);
-    font-size: 7px;
-    text-transform: uppercase;
-}
-
-.sus-result__body {
-    flex: 1;
-    min-width: 220px;
-}
-
-.sus-result__body h3 {
+.sus-confirmation h3 {
     margin: 0 0 0.4rem;
     color: var(--sus-heading);
     font-size: 12px;
     text-transform: uppercase;
 }
 
-.sus-result__body p {
-    margin: 0 0 0.5rem;
+.sus-confirmation p {
+    margin: 0 0 0.4rem;
     color: var(--sus-text);
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
     font-size: 13px;
     line-height: 1.6;
 }
 
-.sus-result__meta {
+.sus-confirmation__meta {
     color: var(--sus-muted) !important;
     font-size: 12px !important;
 }
-
-.sus-tone--excellent { --tone: #0f766e; --tone-soft: rgba(16, 185, 129, 0.14); }
-.sus-tone--good { --tone: #0284c7; --tone-soft: rgba(2, 132, 199, 0.14); }
-.sus-tone--poor { --tone: #b45309; --tone-soft: rgba(180, 83, 9, 0.16); }
-.sus-tone--awful { --tone: #b91c1c; --tone-soft: rgba(185, 28, 28, 0.16); }
-.sus-tone--neutral { --tone: #64748b; --tone-soft: rgba(100, 116, 139, 0.16); }
 
 @media (max-width: 820px) {
     .sus-scale-table__head,
@@ -630,15 +545,7 @@ watch(() => props.score, (value) => {
         font-size: 11px;
     }
 
-    .sus-card__score {
-        width: 100%;
-    }
-
     .sus-button {
-        width: 100%;
-    }
-
-    .sus-result__badge {
         width: 100%;
     }
 }

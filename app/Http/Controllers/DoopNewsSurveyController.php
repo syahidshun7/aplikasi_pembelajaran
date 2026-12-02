@@ -28,7 +28,7 @@ class DoopNewsSurveyController extends Controller
 
         $answers = SusSurvey::normalizeAnswers($validated['answers']);
 
-        SurveyResponse::updateOrCreate(
+        $response = SurveyResponse::firstOrCreate(
             [
                 'doop_news_post_id' => $post->id,
                 'user_id' => $request->user()->id,
@@ -40,7 +40,11 @@ class DoopNewsSurveyController extends Controller
             ],
         );
 
-        return back()->with('message', 'SURVEY_SUBMITTED');
+        if (! $response->wasRecentlyCreated) {
+            return back()->with('message', 'Kamu sudah mengirim jawaban untuk survei ini.');
+        }
+
+        return back()->with('message', 'Jawaban survei berhasil dikirim.');
     }
 
     public function results(DoopNewsPost $post): Response

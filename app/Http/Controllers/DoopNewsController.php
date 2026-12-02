@@ -85,12 +85,8 @@ class DoopNewsController extends Controller
             $survey = [
                 'questions' => SusSurvey::questions(),
                 'scale' => SusSurvey::scale(),
-                'answers' => $response ? SusSurvey::normalizeAnswers((array) $response->answers_json) : null,
-                'score' => $response ? round((float) $response->sus_score, 2) : null,
-                'interpretation' => $response ? SusSurvey::interpretation((float) $response->sus_score) : null,
+                'submitted' => (bool) $response,
                 'submitted_at' => $response?->submitted_at?->toIso8601String(),
-                'can_view_results' => $user->isAdmin(),
-                'results_url' => $user->isAdmin() ? route('redesign.doopnews.results', $post->slug) : null,
             ];
         }
 

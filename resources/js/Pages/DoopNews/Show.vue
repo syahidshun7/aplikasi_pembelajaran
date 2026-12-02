@@ -58,15 +58,10 @@ const isSurvey = computed(() => props.post?.category === 'survey');
                         :post="post"
                         :questions="survey.questions"
                         :scale="survey.scale"
-                        :initial-answers="survey.answers"
-                        :score="survey.score"
-                        :interpretation="survey.interpretation"
+                        :submitted="survey.submitted"
                         :submitted-at="survey.submitted_at"
                         :is-light="isLightTheme"
                     />
-                    <a v-if="survey?.can_view_results && survey?.results_url" :href="survey.results_url" class="doopnews-show-page__results mt-5 inline-flex border-2 border-amber-400 bg-amber-400 px-4 py-3 text-[8px] uppercase text-black hover:bg-amber-300">
-                        Lihat Hasil Survei
-                    </a>
                 </template>
                 <template v-else>
                     <div class="doopnews-show-page__body whitespace-pre-wrap font-sans text-[15px] leading-8 text-slate-200">{{ post.body }}</div>
@@ -123,12 +118,6 @@ const isSurvey = computed(() => props.post?.category === 'survey');
     border-color: rgba(183, 121, 0, 0.42) !important;
     background: #fff4d6 !important;
     color: #8a5a00 !important;
-}
-
-:global([data-app-surface='user'][data-theme='light']) .doopnews-show-page__results {
-    border-color: #b77900 !important;
-    background: #f5b301 !important;
-    color: #202020 !important;
 }
 
 :global([data-app-surface='user'][data-theme='light']) .doopnews-show-page__excerpt {
