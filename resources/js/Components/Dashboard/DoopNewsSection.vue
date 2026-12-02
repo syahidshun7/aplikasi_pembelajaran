@@ -19,7 +19,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['item-open']);
 
-const categoryOrder = ['all', 'announcement', 'event', 'shop_item', 'class', 'quest', 'app_update', 'community'];
+const categoryOrder = ['all', 'announcement', 'event', 'shop_item', 'class', 'quest', 'app_update', 'community', 'survey'];
 const categoryNames = {
     all: 'All News',
     announcement: 'Announcement',
@@ -29,6 +29,7 @@ const categoryNames = {
     quest: 'Quest',
     app_update: 'App Update',
     community: 'Community',
+    survey: 'Survey',
 };
 const activeCategory = ref('all');
 const { themeMode } = useUserTheme();

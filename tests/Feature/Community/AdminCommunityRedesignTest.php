@@ -35,8 +35,7 @@ test('community redesign pages are separate and require admin', function () {
     }
 
     $this->get(route('admin.users.index'))
-        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Users/Admin/Index', false)->etc());
+        ->assertRedirect(route('redesign.users'));
 });
 
 test('user redesign keeps legacy search role rank and grade filters', function () {

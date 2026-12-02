@@ -7,6 +7,7 @@ use App\Support\Cache\CacheVersion;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -156,6 +157,12 @@ class AdminDoopNewsController extends Controller
         ]);
 
         unset($validated['cover_image']);
+
+        if (($validated['category'] ?? null) === DoopNewsPost::CATEGORY_SURVEY && ! $request->user()->isAdmin()) {
+            throw ValidationException::withMessages([
+                'category' => 'Hanya admin yang dapat membuat atau mengubah survei.',
+            ]);
+        }
 
         return $validated;
     }

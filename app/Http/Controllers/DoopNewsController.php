@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\DoopNewsPost;
+use App\Models\SurveyResponse;
 use App\Models\UserContentRead;
 use App\Support\Cache\CacheVersion;
+use App\Support\SusSurvey;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -70,10 +72,31 @@ class DoopNewsController extends Controller
         abort_unless($post->status === DoopNewsPost::STATUS_PUBLISHED && $post->published_at?->lte(now()), 404);
 
         $post->load('author:id,name,username,role,profile_photo');
-        UserContentRead::markSeen((int) request()->user()->id, UserContentRead::TYPE_DOOP_NEWS, (int) $post->id);
+        $user = request()->user();
+        UserContentRead::markSeen((int) $user->id, UserContentRead::TYPE_DOOP_NEWS, (int) $post->id);
+
+        $survey = null;
+        if ($post->category === DoopNewsPost::CATEGORY_SURVEY) {
+            $response = SurveyResponse::query()
+                ->where('doop_news_post_id', (int) $post->id)
+                ->where('user_id', (int) $user->id)
+                ->first();
+
+            $survey = [
+                'questions' => SusSurvey::questions(),
+                'scale' => SusSurvey::scale(),
+                'answers' => $response ? SusSurvey::normalizeAnswers((array) $response->answers_json) : null,
+                'score' => $response ? round((float) $response->sus_score, 2) : null,
+                'interpretation' => $response ? SusSurvey::interpretation((float) $response->sus_score) : null,
+                'submitted_at' => $response?->submitted_at?->toIso8601String(),
+                'can_view_results' => $user->isAdmin(),
+                'results_url' => $user->isAdmin() ? route('redesign.doopnews.results', $post->slug) : null,
+            ];
+        }
 
         return Inertia::render('DoopNews/Show', [
             'post' => $post,
+            'survey' => $survey,
         ]);
     }
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -26,6 +27,7 @@ class DoopNewsPost extends Model
     public const CATEGORY_QUEST = 'quest';
     public const CATEGORY_APP_UPDATE = 'app_update';
     public const CATEGORY_COMMUNITY = 'community';
+    public const CATEGORY_SURVEY = 'survey';
 
     protected $fillable = [
         'uuid',
@@ -76,6 +78,11 @@ class DoopNewsPost extends Model
         return $this->belongsTo(User::class, 'reviewer_id');
     }
 
+    public function surveyResponses(): HasMany
+    {
+        return $this->hasMany(SurveyResponse::class, 'doop_news_post_id');
+    }
+
     public function scopePublished(Builder $query): Builder
     {
         return $query
@@ -94,6 +101,7 @@ class DoopNewsPost extends Model
             self::CATEGORY_QUEST,
             self::CATEGORY_APP_UPDATE,
             self::CATEGORY_COMMUNITY,
+            self::CATEGORY_SURVEY,
         ];
     }
 

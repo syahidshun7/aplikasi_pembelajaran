@@ -25,6 +25,7 @@ use App\Http\Controllers\DoopLabRoadmapController;
 use App\Http\Controllers\DoopLabRoadmapEnrollmentController;
 use App\Http\Controllers\DoopLabTodoController;
 use App\Http\Controllers\DoopNewsController;
+use App\Http\Controllers\DoopNewsSurveyController;
 use App\Http\Controllers\ChatImageUploadController;
 use App\Models\User;
 use App\Http\Controllers\CreationApiController;
@@ -248,6 +249,7 @@ Route::middleware('auth')->group(function () use ($redirectToRedesign) {
     Route::post('/doopnews', [DoopNewsController::class, 'store'])->name('doopnews.store');
     Route::post('/doopnews/{post}/update', [DoopNewsController::class, 'update'])->name('doopnews.update');
     Route::delete('/doopnews/{post}', [DoopNewsController::class, 'destroy'])->name('doopnews.destroy');
+    Route::post('/doopnews/{post}/survey', [DoopNewsSurveyController::class, 'store'])->name('doopnews.survey.store');
     Route::get('/doopnews/{post}', [DoopNewsController::class, 'show'])->name('doopnews.show');
 
     Route::middleware('student_area')->group(function () {
@@ -505,6 +507,8 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () use ($redire
     Route::get('/redesign/users/{user}/ledger', [AdminUserController::class, 'ledger'])->name('redesign.users.ledger');
     Route::get('/redesign/doopnews/create', [AdminDoopNewsController::class, 'createRedesign'])->name('redesign.doopnews.create');
     Route::get('/redesign/doopnews/{post}/edit', [AdminDoopNewsController::class, 'editRedesign'])->name('redesign.doopnews.edit');
+    Route::get('/redesign/doopnews/{post}/results/export', [DoopNewsSurveyController::class, 'export'])->name('redesign.doopnews.results.export');
+    Route::get('/redesign/doopnews/{post}/results', [DoopNewsSurveyController::class, 'results'])->name('redesign.doopnews.results');
     Route::get('/redesign/shop-items', [AdminShopItemController::class, 'index'])->name('redesign.shop-items');
     Route::get('/redesign/shop-items/create', [AdminShopItemController::class, 'createRedesign'])->name('redesign.shop-items.create');
     Route::get('/redesign/shop-items/{item}/edit', [AdminShopItemController::class, 'editRedesign'])->name('redesign.shop-items.edit');
