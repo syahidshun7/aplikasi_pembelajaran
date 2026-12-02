@@ -63,13 +63,8 @@ const ariaLabel = computed(() => {
                 >
                 <template v-else>{{ badge.icon }}</template>
             </span>
-            <span class="level-badge__body">
-                <span v-if="!compact" class="level-badge__family">
-                    {{ badge.family }}
-                    <span class="level-badge__stars" :aria-label="`${badge.stars} bintang`">{{ stars }}</span>
-                </span>
-                <span v-else class="level-badge__stars" :aria-label="`${badge.stars} bintang`">{{ stars }}</span>
-                <span v-if="!compact && showTitle" class="level-badge__title">{{ badge.title }}</span>
+            <span class="level-badge__body" aria-hidden="true">
+                <span class="level-badge__stars">{{ stars }}</span>
             </span>
         </span>
         <small v-if="showNext && badge.next" class="level-badge__next">

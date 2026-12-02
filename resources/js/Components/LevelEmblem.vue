@@ -40,7 +40,13 @@ watch(() => props.badge?.key, () => {
 </script>
 
 <template>
-    <span v-if="badge" class="level-emblem" :style="emblemStyle">
+    <span
+        v-if="badge"
+        class="level-emblem"
+        :style="emblemStyle"
+        role="img"
+        :aria-label="`${badge.family} ${badge.stars} bintang, ${badge.title}`"
+    >
         <img
             v-if="image && !imageFailed"
             :src="image"
@@ -49,10 +55,7 @@ watch(() => props.badge?.key, () => {
             @error="imageFailed = true"
         >
         <span v-else class="level-emblem__fallback" aria-hidden="true">{{ badge.icon }}</span>
-        <span v-if="showLabel" class="level-emblem__label">
-            {{ badge.family }}
-            <span class="level-emblem__stars" :aria-label="`${badge.stars} bintang`">{{ stars }}</span>
-        </span>
+        <span v-if="showLabel" class="level-emblem__label" aria-hidden="true">{{ stars }}</span>
     </span>
 </template>
 
@@ -85,15 +88,11 @@ watch(() => props.badge?.key, () => {
 
 .level-emblem__label {
     color: var(--emblem-label-color);
-    font-size: 8px;
+    font-size: 10px;
     font-weight: 800;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.16em;
     line-height: 1;
     text-transform: uppercase;
     white-space: nowrap;
-}
-
-.level-emblem__stars {
-    margin-left: 2px;
 }
 </style>
