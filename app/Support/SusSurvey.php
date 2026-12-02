@@ -15,12 +15,12 @@ class SusSurvey
      * are negative statements.
      */
     private const QUESTIONS = [
-        1 => 'Saya berpikir bahwa saya akan sering menggunakan sistem ini.',
-        2 => 'Saya merasa sistem ini terlalu rumit padahal tidak perlu.',
-        3 => 'Saya berpikir sistem ini mudah digunakan.',
-        4 => 'Saya berpikir saya akan membutuhkan bantuan teknis untuk dapat menggunakan sistem ini.',
-        5 => 'Saya merasa fitur-fitur dalam sistem ini berjalan dengan baik dan terintegrasi.',
-        6 => 'Saya merasa terlalu banyak ketidakkonsistenan dalam sistem ini.',
+        1 => 'Saya berpikir akan sering menggunakan sistem ini lagi.',
+        2 => 'Saya merasa sistem ini rumit untuk digunakan.',
+        3 => 'Saya merasa sistem ini mudah untuk digunakan.',
+        4 => 'Saya membutuhkan bantuan dari orang teknis untuk dapat menggunakan sistem ini.',
+        5 => 'Saya merasa berbagai fitur di dalam sistem ini terintegrasi dengan baik.',
+        6 => 'Saya merasa ada banyak hal yang tidak konsisten (tidak serasi) pada sistem ini.',
         7 => 'Saya membayangkan sebagian besar orang akan cepat belajar menggunakan sistem ini.',
         8 => 'Saya merasa sistem ini sangat canggung untuk digunakan.',
         9 => 'Saya merasa percaya diri saat menggunakan sistem ini.',
@@ -47,11 +47,11 @@ class SusSurvey
     public static function scale(): array
     {
         return [
-            ['value' => 1, 'label' => 'Sangat tidak setuju', 'short' => 'STS'],
-            ['value' => 2, 'label' => 'Tidak setuju', 'short' => 'TS'],
-            ['value' => 3, 'label' => 'Netral', 'short' => 'N'],
+            ['value' => 1, 'label' => 'Sangat Tidak Setuju', 'short' => 'STS'],
+            ['value' => 2, 'label' => 'Tidak Setuju', 'short' => 'TS'],
+            ['value' => 3, 'label' => 'Netral / Ragu-ragu', 'short' => 'N'],
             ['value' => 4, 'label' => 'Setuju', 'short' => 'S'],
-            ['value' => 5, 'label' => 'Sangat setuju', 'short' => 'SS'],
+            ['value' => 5, 'label' => 'Sangat Setuju', 'short' => 'SS'],
         ];
     }
 

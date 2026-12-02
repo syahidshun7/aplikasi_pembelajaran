@@ -60,8 +60,7 @@ watch(() => props.score, (value) => {
         <header class="sus-card__head">
             <div>
                 <p class="sus-card__kicker">System Usability Scale</p>
-                <h2 id="sus-card-title" class="sus-card__title">Penilaian Pengalaman Pengguna</h2>
-                <p class="sus-card__sub">10 pernyataan · skala 1–5 · sekitar 3 menit</p>
+                <h2 id="sus-card-title" class="sus-card__title">Petunjuk Pengisian:</h2>
             </div>
             <div v-if="hasSubmitted" class="sus-card__score" :class="`sus-tone--${interpretation?.tone || 'neutral'}`">
                 <span>Skor SUS</span>
@@ -84,6 +83,16 @@ watch(() => props.score, (value) => {
         </div>
 
         <form v-else class="sus-form" @submit.prevent="submit">
+            <div class="sus-instructions">
+                <p>Berikan penilaian terhadap setiap pernyataan di bawah ini sesuai dengan pengalaman Anda saat menggunakan sistem/aplikasi ini, dengan skala:</p>
+                <ul class="sus-legend">
+                    <li v-for="option in scale" :key="option.value">
+                        <span class="sus-legend__bullet" aria-hidden="true"></span>
+                        <span><strong>{{ option.value }}</strong> = {{ option.label }} ({{ option.short }})</span>
+                    </li>
+                </ul>
+            </div>
+
             <div class="sus-progress" :aria-label="`${answeredCount} dari ${questions.length} pernyataan terjawab`">
                 <div class="sus-progress__track">
                     <span :style="{ width: `${progress}%` }"></span>
@@ -91,20 +100,25 @@ watch(() => props.score, (value) => {
                 <span class="sus-progress__text">{{ answeredCount }}/{{ questions.length }} terjawab</span>
             </div>
 
-            <ol class="sus-questions">
-                <li v-for="question in questions" :key="question.number" class="sus-question">
-                    <div class="sus-question__text">
-                        <span class="sus-question__number">{{ String(question.number).padStart(2, '0') }}</span>
-                        <p>{{ question.text }}</p>
+            <div class="sus-scale-table">
+                <div class="sus-scale-table__head" aria-hidden="true">
+                    <span>No</span>
+                    <span>Pernyataan</span>
+                    <div class="sus-scale-table__choices">
+                        <span v-for="option in scale" :key="option.value">{{ option.value }} <small>({{ option.short }})</small></span>
                     </div>
+                </div>
 
-                    <fieldset class="sus-options">
-                        <legend class="sr-only">Pilih jawaban untuk pernyataan {{ question.number }}</legend>
+                <fieldset v-for="question in questions" :key="question.number" class="sus-scale-table__row">
+                    <legend class="sr-only">Pernyataan {{ question.number }}: {{ question.text }}</legend>
+                    <span class="sus-scale-table__num" aria-hidden="true">{{ question.number }}</span>
+                    <span class="sus-scale-table__statement">{{ question.text }}</span>
+                    <div class="sus-scale-table__choices">
                         <label
                             v-for="option in scale"
                             :key="option.value"
-                            class="sus-option"
-                            :class="{ 'sus-option--active': isChosen(question.number, option.value) }"
+                            class="sus-radio"
+                            :class="{ 'sus-radio--active': isChosen(question.number, option.value) }"
                         >
                             <input
                                 v-model.number="form.answers[question.number]"
@@ -112,17 +126,16 @@ watch(() => props.score, (value) => {
                                 :name="`sus-question-${question.number}`"
                                 :value="option.value"
                             >
-                            <span class="sus-option__value">{{ option.value }}</span>
-                            <span class="sus-option__label">{{ option.short }}</span>
+                            <span class="sus-radio__dot" aria-hidden="true"></span>
+                            <span class="sus-radio__label" aria-hidden="true">{{ option.value }} <small>({{ option.short }})</small></span>
                             <span class="sr-only">{{ option.label }}</span>
                         </label>
-                    </fieldset>
-
+                    </div>
                     <p v-if="form.errors[`answers.${question.number}`]" class="sus-error" role="alert">
                         {{ form.errors[`answers.${question.number}`] }}
                     </p>
-                </li>
-            </ol>
+                </fieldset>
+            </div>
 
             <p v-if="form.errors.answers" class="sus-error" role="alert">{{ form.errors.answers }}</p>
 
@@ -139,12 +152,43 @@ watch(() => props.score, (value) => {
 
 <style scoped>
 .sus-card {
+    --sus-bg: #111827;
+    --sus-panel: #0f172a;
+    --sus-border: #3d415f;
+    --sus-line: #263244;
+    --sus-text: #e2e8f0;
+    --sus-muted: #94a3b8;
+    --sus-heading: #ffffff;
+    --sus-kicker: #fbbf24;
+    --sus-accent: #22c7c7;
+    --sus-accent-strong: #009999;
+    --sus-accent-soft: rgba(0, 153, 153, 0.12);
+    --sus-danger: #fca5a5;
+    --sus-success: #86efac;
+    --sus-shadow: 8px 8px 0 rgba(0, 0, 0, 0.32);
     margin-top: 1.5rem;
-    border: 2px solid #3d415f;
-    background: #111827;
+    border: 2px solid var(--sus-border);
+    background: var(--sus-bg);
     padding: 1.25rem;
-    box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.32);
-    color: #e2e8f0;
+    box-shadow: var(--sus-shadow);
+    color: var(--sus-text);
+}
+
+.sus-card--light {
+    --sus-bg: #f7f7f7;
+    --sus-panel: #fbfefe;
+    --sus-border: #087f7f;
+    --sus-line: #d5e2e2;
+    --sus-text: #202020;
+    --sus-muted: #626262;
+    --sus-heading: #202020;
+    --sus-kicker: #b77900;
+    --sus-accent: #007f7f;
+    --sus-accent-strong: #009999;
+    --sus-accent-soft: #e3f5f5;
+    --sus-danger: #b91c1c;
+    --sus-success: #047857;
+    --sus-shadow: 8px 8px 0 rgba(32, 32, 32, 0.14);
 }
 
 .sus-card__head {
@@ -153,13 +197,13 @@ watch(() => props.score, (value) => {
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
-    border-bottom: 2px solid #1f4f57;
+    border-bottom: 2px solid var(--sus-line);
     padding-bottom: 1rem;
 }
 
 .sus-card__kicker {
     margin: 0 0 0.5rem;
-    color: #fbbf24;
+    color: var(--sus-kicker);
     font-size: 7px;
     letter-spacing: 0.22em;
     text-transform: uppercase;
@@ -167,154 +211,182 @@ watch(() => props.score, (value) => {
 
 .sus-card__title {
     margin: 0;
-    color: #ffffff;
+    color: var(--sus-heading);
     font-size: 12px;
     line-height: 1.6;
     text-transform: uppercase;
-}
-
-.sus-card__sub {
-    margin: 0.6rem 0 0;
-    color: #94a3b8;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-    font-size: 12px;
-    line-height: 1.5;
 }
 
 .sus-card__score {
     display: grid;
     min-width: 110px;
     justify-items: center;
-    border: 2px solid var(--tone, #009999);
-    background: var(--tone-soft, rgba(0, 153, 153, 0.12));
+    border: 2px solid var(--tone, var(--sus-accent-strong));
+    background: var(--tone-soft, var(--sus-accent-soft));
     padding: 0.6rem 0.9rem;
     text-align: center;
 }
 
 .sus-card__score span {
-    color: #cbd5e1;
+    color: var(--sus-muted);
     font-size: 6px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
 }
 
 .sus-card__score strong {
-    color: var(--tone, #22c7c7);
+    color: var(--tone, var(--sus-accent));
     font-size: 18px;
     line-height: 1.2;
 }
 
 .sus-card__score small {
-    color: #e2e8f0;
+    color: var(--sus-text);
     font-size: 7px;
     text-transform: uppercase;
+}
+
+.sus-instructions {
+    margin: 1rem 0 1.25rem;
+    color: var(--sus-text);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.sus-instructions p {
+    margin: 0 0 0.75rem;
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.sus-legend {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sus-legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.sus-legend strong {
+    color: var(--sus-heading);
+}
+
+.sus-legend__bullet {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border: 1px solid var(--sus-muted);
+    border-radius: 50%;
 }
 
 .sus-progress {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    margin: 1rem 0;
+    margin: 0 0 1rem;
 }
 
 .sus-progress__track {
     flex: 1;
     height: 8px;
-    border: 1px solid #334155;
-    background: #0b1120;
+    border: 1px solid var(--sus-border);
+    background: var(--sus-panel);
     overflow: hidden;
 }
 
 .sus-progress__track span {
     display: block;
     height: 100%;
-    background: linear-gradient(90deg, #009999, #22c7c7);
+    background: linear-gradient(90deg, var(--sus-accent-strong), var(--sus-accent));
     transition: width 180ms ease;
 }
 
 .sus-progress__text {
     flex-shrink: 0;
-    color: #94a3b8;
+    color: var(--sus-muted);
     font-size: 7px;
     text-transform: uppercase;
 }
 
-.sus-questions {
-    display: grid;
-    gap: 0.75rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+.sus-scale-table {
+    display: block;
 }
 
-.sus-question {
+.sus-scale-table__head,
+.sus-scale-table__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 0.85fr);
-    gap: 1rem;
+    grid-template-columns: 44px minmax(0, 1fr) 340px;
     align-items: center;
-    border: 1px solid #334155;
-    background: #0f172a;
-    padding: 0.85rem;
+    gap: 16px;
 }
 
-.sus-question__text {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.65rem;
+.sus-scale-table__head {
+    padding: 10px 8px;
+    border-bottom: 2px solid var(--sus-line);
+    color: var(--sus-muted);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
 }
 
-.sus-question__number {
-    flex-shrink: 0;
-    border: 1px solid #009999;
-    background: rgba(0, 153, 153, 0.12);
-    padding: 0.2rem 0.35rem;
-    color: #22c7c7;
-    font-size: 7px;
-    line-height: 1.4;
+.sus-scale-table__head > span:first-child,
+.sus-scale-table__head > span:nth-child(2) {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
-.sus-question__text p {
+.sus-scale-table__head small {
+    font-size: 9px;
+    font-weight: 500;
+}
+
+.sus-scale-table__choices {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    text-align: center;
+}
+
+.sus-scale-table__row {
     margin: 0;
-    color: #e2e8f0;
+    padding: 14px 8px;
+    border: 0;
+    border-bottom: 1px solid var(--sus-line);
+    min-width: 0;
+    min-inline-size: 0;
+}
+
+.sus-scale-table__num {
+    color: var(--sus-muted);
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
     font-size: 13px;
+}
+
+.sus-scale-table__statement {
+    color: var(--sus-text);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
     line-height: 1.6;
 }
 
-.sus-options {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.35rem;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.sus-option {
+.sus-radio {
     position: relative;
-    display: grid;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
     cursor: pointer;
-    justify-items: center;
-    gap: 0.15rem;
-    border: 1px solid #475569;
-    background: #111827;
-    padding: 0.4rem 0.15rem;
-    text-align: center;
-    transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
 }
 
-.sus-option:hover {
-    border-color: #22c7c7;
-    transform: translateY(-1px);
-}
-
-.sus-option--active {
-    border-color: #22c7c7;
-    background: #009999;
-    box-shadow: 0 0 0 2px rgba(34, 199, 199, 0.25);
-}
-
-.sus-option input {
+.sus-radio input {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -322,26 +394,55 @@ watch(() => props.score, (value) => {
     pointer-events: none;
 }
 
-.sus-option:focus-within {
-    outline: 2px solid #22c7c7;
+.sus-radio__dot {
+    display: inline-flex;
+    width: 20px;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--sus-muted);
+    border-radius: 50%;
+    transition: border-color 140ms ease;
+}
+
+.sus-radio__dot::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: transparent;
+    transform: scale(0.6);
+    transition: background 140ms ease, transform 140ms ease;
+}
+
+.sus-radio:hover .sus-radio__dot {
+    border-color: var(--sus-accent);
+}
+
+.sus-radio--active .sus-radio__dot {
+    border-color: var(--sus-accent);
+}
+
+.sus-radio--active .sus-radio__dot::after {
+    background: var(--sus-accent);
+    transform: scale(1);
+}
+
+.sus-radio:focus-within .sus-radio__dot {
+    outline: 2px solid var(--sus-accent);
     outline-offset: 2px;
 }
 
-.sus-option__value {
-    color: #ffffff;
+.sus-radio__label {
+    display: none;
+}
+
+.sus-error {
+    grid-column: 1 / -1;
+    margin: 6px 0 0;
+    color: var(--sus-danger);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
     font-size: 12px;
-    line-height: 1.2;
-}
-
-.sus-option__label {
-    color: #94a3b8;
-    font-size: 6px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.sus-option--active .sus-option__label {
-    color: #e6fffb;
 }
 
 .sus-actions {
@@ -354,8 +455,8 @@ watch(() => props.score, (value) => {
 
 .sus-button {
     cursor: pointer;
-    border: 2px solid #006f6f;
-    background: #009999;
+    border: 2px solid var(--sus-accent-strong);
+    background: var(--sus-accent-strong);
     padding: 0.7rem 1.2rem;
     color: #ffffff;
     font-size: 8px;
@@ -365,7 +466,7 @@ watch(() => props.score, (value) => {
 }
 
 .sus-button:hover:not(:disabled) {
-    background: #007f7f;
+    background: var(--sus-accent);
     transform: translateY(-1px);
 }
 
@@ -375,28 +476,20 @@ watch(() => props.score, (value) => {
 }
 
 .sus-button--ghost {
-    border-color: #475569;
+    border-color: var(--sus-border);
     background: transparent;
     box-shadow: none;
-    color: #22c7c7;
+    color: var(--sus-accent);
 }
 
 .sus-actions__hint {
-    color: #fca5a5;
+    color: var(--sus-danger);
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
     font-size: 12px;
 }
 
 .sus-actions__hint--ready {
-    color: #86efac;
-}
-
-.sus-error {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: #fca5a5;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-    font-size: 12px;
+    color: var(--sus-success);
 }
 
 .sus-result {
@@ -405,8 +498,8 @@ watch(() => props.score, (value) => {
     align-items: center;
     gap: 1.25rem;
     margin-top: 1rem;
-    border: 1px solid #334155;
-    background: #0f172a;
+    border: 1px solid var(--sus-line);
+    background: var(--sus-panel);
     padding: 1rem;
 }
 
@@ -414,20 +507,20 @@ watch(() => props.score, (value) => {
     display: grid;
     min-width: 120px;
     justify-items: center;
-    border: 2px solid var(--tone, #009999);
-    background: var(--tone-soft, rgba(0, 153, 153, 0.12));
+    border: 2px solid var(--tone, var(--sus-accent-strong));
+    background: var(--tone-soft, var(--sus-accent-soft));
     padding: 0.85rem 1rem;
     text-align: center;
 }
 
 .sus-result__badge strong {
-    color: var(--tone, #22c7c7);
+    color: var(--tone, var(--sus-accent));
     font-size: 26px;
     line-height: 1.1;
 }
 
 .sus-result__badge span {
-    color: #94a3b8;
+    color: var(--sus-muted);
     font-size: 7px;
     text-transform: uppercase;
 }
@@ -439,21 +532,21 @@ watch(() => props.score, (value) => {
 
 .sus-result__body h3 {
     margin: 0 0 0.4rem;
-    color: #ffffff;
+    color: var(--sus-heading);
     font-size: 12px;
     text-transform: uppercase;
 }
 
 .sus-result__body p {
     margin: 0 0 0.5rem;
-    color: #cbd5e1;
+    color: var(--sus-text);
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
     font-size: 13px;
     line-height: 1.6;
 }
 
 .sus-result__meta {
-    color: #94a3b8 !important;
+    color: var(--sus-muted) !important;
     font-size: 12px !important;
 }
 
@@ -463,113 +556,67 @@ watch(() => props.score, (value) => {
 .sus-tone--awful { --tone: #b91c1c; --tone-soft: rgba(185, 28, 28, 0.16); }
 .sus-tone--neutral { --tone: #64748b; --tone-soft: rgba(100, 116, 139, 0.16); }
 
-.sus-card--light {
-    border-color: #087f7f !important;
-    background: #f7f7f7 !important;
-    color: #202020 !important;
-    box-shadow: 8px 8px 0 rgba(32, 32, 32, 0.14) !important;
-}
-
-.sus-card--light .sus-card__head {
-    border-color: rgba(0, 153, 153, 0.36) !important;
-}
-
-.sus-card--light .sus-card__kicker {
-    color: #b77900 !important;
-}
-
-.sus-card--light .sus-card__title {
-    color: #202020 !important;
-}
-
-.sus-card--light .sus-card__sub,
-.sus-card--light .sus-progress__text,
-.sus-card--light .sus-result__meta {
-    color: #626262 !important;
-}
-
-.sus-card--light .sus-card__score {
-    background: var(--tone-soft, #e3f5f5) !important;
-}
-
-.sus-card--light .sus-card__score span {
-    color: #4b5563 !important;
-}
-
-.sus-card--light .sus-card__score small {
-    color: #202020 !important;
-}
-
-.sus-card--light .sus-progress__track {
-    border-color: #cbd5e1 !important;
-    background: #e8eeee !important;
-}
-
-.sus-card--light .sus-question {
-    border-color: #d5e2e2 !important;
-    background: #fbfefe !important;
-}
-
-.sus-card--light .sus-question__text p {
-    color: #202020 !important;
-}
-
-.sus-card--light .sus-option {
-    border-color: #cbd5e1 !important;
-    background: #ffffff !important;
-}
-
-.sus-card--light .sus-option__value {
-    color: #202020 !important;
-}
-
-.sus-card--light .sus-option__label {
-    color: #626262 !important;
-}
-
-.sus-card--light .sus-option--active {
-    border-color: #007f7f !important;
-    background: #009999 !important;
-}
-
-.sus-card--light .sus-option--active .sus-option__value,
-.sus-card--light .sus-option--active .sus-option__label {
-    color: #ffffff !important;
-}
-
-.sus-card--light .sus-result {
-    border-color: #d5e2e2 !important;
-    background: #fbfefe !important;
-}
-
-.sus-card--light .sus-result__body h3 {
-    color: #202020 !important;
-}
-
-.sus-card--light .sus-result__body p {
-    color: #4b5563 !important;
-}
-
-.sus-card--light .sus-result__badge span {
-    color: #626262 !important;
-}
-
-.sus-card--light .sus-actions__hint {
-    color: #b91c1c !important;
-}
-
-.sus-card--light .sus-actions__hint--ready {
-    color: #047857 !important;
-}
-
-.sus-card--light .sus-error {
-    color: #b91c1c !important;
-}
-
 @media (max-width: 820px) {
-    .sus-question {
-        grid-template-columns: 1fr;
-        gap: 0.7rem;
+    .sus-scale-table__head,
+    .sus-scale-table__row {
+        grid-template-columns: 36px minmax(0, 1fr) 280px;
+        gap: 12px;
+    }
+}
+
+@media (max-width: 700px) {
+    .sus-scale-table__head {
+        display: none;
+    }
+
+    .sus-scale-table__row {
+        grid-template-columns: 28px minmax(0, 1fr);
+        gap: 8px 10px;
+        margin-bottom: 10px;
+        border: 1px solid var(--sus-line);
+        border-radius: 10px;
+        padding: 12px;
+    }
+
+    .sus-scale-table__num {
+        grid-column: 1;
+        grid-row: 1;
+        align-self: start;
+    }
+
+    .sus-scale-table__statement {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .sus-scale-table__choices {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        margin-top: 4px;
+        gap: 4px;
+    }
+
+    .sus-radio {
+        min-height: 0;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .sus-radio__label {
+        display: block;
+        color: var(--sus-muted);
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        font-size: 8px;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+
+    .sus-radio__label small {
+        font-size: 7px;
+    }
+
+    .sus-error {
+        grid-column: 1 / -1;
     }
 }
 
@@ -585,14 +632,6 @@ watch(() => props.score, (value) => {
 
     .sus-card__score {
         width: 100%;
-    }
-
-    .sus-option {
-        padding: 0.5rem 0.1rem;
-    }
-
-    .sus-option__label {
-        font-size: 5px;
     }
 
     .sus-button {
