@@ -1,6 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { badgeImageFor } from '@/Utils/levelBadge';
 
 const props = defineProps({
     items: {
@@ -123,6 +124,8 @@ const resolvePlayerScoreLabel = (player) => {
     return `${Number(player?.__score ?? 0)} PTS`;
 };
 
+const badgeImage = (player) => badgeImageFor(player?.level_badge);
+
 const resolveLevelTitleSymbol = (title) => {
     const normalized = String(title || '').trim().toLowerCase();
 
@@ -214,7 +217,10 @@ const resolveLevelTitleSymbol = (title) => {
                         <h3 class="leaderboard-champion-name text-[12px] uppercase text-white">{{ activeItems[0].username || activeItems[0].name }}</h3>
                         <p class="mt-2 text-[8px] uppercase text-slate-400">{{ activeItems[0].role || 'Adventurer' }}</p>
                         <div class="mt-4 flex flex-wrap items-center gap-2 text-[8px] uppercase">
-                            <span class="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2 py-1 text-cyan-100">LVL {{ activeItems[0].level || 1 }} — {{ activeItems[0].level_title || 'Novice' }}</span>
+                            <span class="flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2 py-1 text-cyan-100">
+                                <img v-if="badgeImage(activeItems[0])" :src="badgeImage(activeItems[0])" alt="" class="leaderboard-level-emblem leaderboard-level-emblem--lg">
+                                LVL {{ activeItems[0].level || 1 }} — {{ activeItems[0].level_title || 'Novice' }}
+                            </span>
                             <span class="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-emerald-100">{{ resolvePlayerScoreLabel(activeItems[0]) }}</span>
                         </div>
                     </div>
@@ -242,8 +248,10 @@ const resolveLevelTitleSymbol = (title) => {
                     <div class="min-w-0 flex-1">
                         <div class="leaderboard-row-top grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                             <span class="leaderboard-player-name min-w-0 text-[9px] uppercase text-white">{{ player.username || player.name }}</span>
-                            <span class="text-[8px] uppercase text-cyan-300" :title="`LVL ${player.level || 1} - ${player.level_title || 'Novice'}`">
-                                LVL {{ player.level || 1 }} {{ resolveLevelTitleSymbol(player.level_title) }}
+                            <span class="flex items-center gap-1.5 text-[8px] uppercase text-cyan-300" :title="`LVL ${player.level || 1} - ${player.level_title || 'Novice'}`">
+                                <span>LVL {{ player.level || 1 }}</span>
+                                <img v-if="badgeImage(player)" :src="badgeImage(player)" alt="" class="leaderboard-level-emblem">
+                                <span v-else>{{ resolveLevelTitleSymbol(player.level_title) }}</span>
                             </span>
                         </div>
                         <div class="leaderboard-row-bottom mt-2 flex min-w-0 items-center justify-between gap-2 text-[7px] uppercase text-slate-500">
@@ -346,6 +354,19 @@ const resolveLevelTitleSymbol = (title) => {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.leaderboard-level-emblem {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.leaderboard-level-emblem--lg {
+    width: 16px;
+    height: 16px;
 }
 
 @media (max-width: 420px) {

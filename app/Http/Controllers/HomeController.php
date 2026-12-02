@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Creation;
 use App\Services\DailyQuestService;
 use App\Models\Quest;
+use App\Models\QuestGroup;
 use App\Models\Submission;
 use App\Models\StudyGroupJoinRequest;
 use App\Models\User;
@@ -15,6 +16,7 @@ use App\Models\DoopNewsPost;
 use App\Models\UserContentRead;
 use App\Models\UserQuestUnlock;
 use App\Services\EventContentProgressService;
+use App\Services\Grading\QuestGradeAggregator;
 use App\Services\LevelingService;
 use App\Support\Cache\CacheVersion;
 use Illuminate\Http\Request;
@@ -705,6 +707,7 @@ private function resolveLeaderboardData(
                 $progress = LevelingService::progress($payload['exp']);
                 $payload['level'] = $progress['level'];
                 $payload['level_title'] = $progress['title'];
+                $payload['level_badge'] = $progress['badge'];
                 $payload['level_progress_percent'] = $progress['progress_percent'];
                 $payload['exp_in_level'] = $progress['exp_in_level'];
                 $payload['exp_to_next_level'] = $progress['exp_needed'];
@@ -724,7 +727,7 @@ private function resolveLeaderboardData(
     };
 
     $globalPlayers = Cache::remember(
-        "home.players.v{$homeCacheVersion}.global.job.{$jobKey}",
+        "home.players.v{$homeCacheVersion}.badge_v2.global.job.{$jobKey}",
         now()->addMinutes(5),
         function () use ($leaderboardBaseQuery, $formatLeaderboardPlayers, $userJobId) {
             $query = $leaderboardBaseQuery();
@@ -742,7 +745,7 @@ private function resolveLeaderboardData(
     );
 
     $classPlayers = Cache::remember(
-        "home.players.v{$homeCacheVersion}.class.group.{$classGroupKey}",
+        "home.players.v{$homeCacheVersion}.badge_v2.class.group.{$classGroupKey}",
         now()->addMinutes(5),
         function () use ($activeClassGroupId) {
             if ($activeClassGroupId <= 0) {
@@ -763,16 +766,31 @@ private function resolveLeaderboardData(
                 return collect();
             }
 
-            $classQuestIds = Quest::query()
+            $classQuestRows = Quest::query()
                 ->where('study_group_id', $activeClassGroupId)
                 ->publishedForAverage()
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id)
-                ->values()
-                ->all();
+                ->get(['id', 'study_group_id', 'quest_group_id'])
+                ->map(fn ($quest) => [
+                    'id' => (int) $quest->id,
+                    'study_group_id' => (int) $quest->study_group_id,
+                    'quest_group_id' => is_null($quest->quest_group_id) ? null : (int) $quest->quest_group_id,
+                ])->values()->all();
 
+            $classQuestIds = array_column($classQuestRows, 'id');
             $classTotalQuests = count($classQuestIds);
-            $gradeSumByUser = [];
+
+            $classQuestGroups = QuestGroup::query()
+                ->where('study_group_id', $activeClassGroupId)
+                ->ordered()
+                ->get(['id', 'name', 'weight_percent', 'sort_order'])
+                ->map(fn (QuestGroup $questGroup) => [
+                    'id' => (int) $questGroup->id,
+                    'name' => (string) $questGroup->name,
+                    'weight_percent' => (int) $questGroup->weight_percent,
+                    'sort_order' => (int) $questGroup->sort_order,
+                ])->values()->all();
+
+            $gradesByUserQuest = [];
             $completedCountByUser = [];
 
             if ($classTotalQuests > 0) {
@@ -786,43 +804,50 @@ private function resolveLeaderboardData(
                         'latest',
                         fn ($join) => $join->on('submissions.id', '=', 'latest.id')
                     )
-                    ->get(['submissions.user_id', 'submissions.grade', 'submissions.status']);
+                    ->get(['submissions.user_id', 'submissions.quest_id', 'submissions.grade', 'submissions.status']);
 
                 foreach ($latestSubmissions as $submission) {
                     $userIdKey = (int) $submission->user_id;
-                    $grade = (int) ($submission->grade ?? 0);
-                    $status = (string) ($submission->status ?? '');
+                    $questIdKey = (int) $submission->quest_id;
 
-                    $gradeSumByUser[$userIdKey] = (int) ($gradeSumByUser[$userIdKey] ?? 0) + $grade;
+                    $gradesByUserQuest[$userIdKey][$questIdKey] = (int) ($submission->grade ?? 0);
 
-                    if (in_array($status, ['Approved', 'Rejected'], true)) {
+                    if (in_array((string) ($submission->status ?? ''), ['Approved', 'Rejected'], true)) {
                         $completedCountByUser[$userIdKey] = (int) ($completedCountByUser[$userIdKey] ?? 0) + 1;
                     }
                 }
             }
+
+            $gradeAggregator = app(QuestGradeAggregator::class);
 
             return User::query()
                 ->select('id', 'name', 'username', 'profile_photo', 'level', 'exp', 'role')
                 ->whereIn('id', $classMemberIds)
                 ->whereNotIn('role', User::staffRoles())
                 ->get()
-                ->map(function ($player) use ($classTotalQuests, $gradeSumByUser, $completedCountByUser) {
+                ->map(function ($player) use ($activeClassGroupId, $classTotalQuests, $classQuestRows, $classQuestGroups, $gradesByUserQuest, $completedCountByUser, $gradeAggregator) {
                     $payload = $player->toArray();
                     $payload['exp'] = (int) ($payload['exp'] ?? 0);
                     $progress = LevelingService::progress($payload['exp']);
                     $payload['level'] = $progress['level'];
                     $payload['level_title'] = $progress['title'];
+                    $payload['level_badge'] = $progress['badge'];
                     $payload['level_progress_percent'] = $progress['progress_percent'];
                     $payload['exp_in_level'] = $progress['exp_in_level'];
                     $payload['exp_to_next_level'] = $progress['exp_needed'];
                     $payload['role'] = (string) ($payload['role'] ?? 'Adventurer');
 
                     $playerId = (int) ($payload['id'] ?? 0);
-                    $gradeSum = (int) ($gradeSumByUser[$playerId] ?? 0);
+                    $gradeStats = $gradeAggregator->compute(
+                        $classQuestRows,
+                        $gradesByUserQuest[$playerId] ?? [],
+                        [(int) $activeClassGroupId => $classQuestGroups],
+                    );
+                    $classStats = $gradeStats['classes'][(int) $activeClassGroupId] ?? [];
 
-                    $payload['class_average_grade'] = $classTotalQuests > 0
-                        ? round($gradeSum / $classTotalQuests, 1)
-                        : 0.0;
+                    $payload['class_average_grade'] = (float) ($classStats['total'] ?? 0);
+                    $payload['class_weighted'] = (bool) ($classStats['weighted'] ?? false);
+                    $payload['class_quest_groups'] = $classStats['groups'] ?? [];
                     $payload['class_completed_quests'] = (int) ($completedCountByUser[$playerId] ?? 0);
                     $payload['class_total_quests'] = $classTotalQuests;
 

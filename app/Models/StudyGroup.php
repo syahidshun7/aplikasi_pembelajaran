@@ -18,12 +18,14 @@ class StudyGroup extends Model
         'invite_code',
         'max_members',
         'min_level',
+        'attendance_weight_percent',
         'job_id',
     ];
 
     protected $casts = [
         'max_members' => 'integer',
         'min_level' => 'integer',
+        'attendance_weight_percent' => 'integer',
         'job_id' => 'integer',
     ];
 

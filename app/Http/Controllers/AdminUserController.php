@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Quest;
+use App\Models\QuestGroup;
 use App\Models\Submission;
 use App\Models\User;
 use App\Rules\UsernameRule;
@@ -12,6 +13,7 @@ use App\Models\ShopTransaction;
 use App\Models\UserGoldAdjustment;
 use App\Models\UserGoldTransfer;
 use App\Notifications\UserGoldAdjustedNotification;
+use App\Services\Grading\QuestGradeAggregator;
 use App\Services\LevelingService;
 use App\Support\Cache\CacheVersion;
 use Illuminate\Http\RedirectResponse;
@@ -115,18 +117,38 @@ class AdminUserController extends Controller
         if (!empty($userIds)) {
             $allQuests = Quest::query()
                 ->publishedForAverage()
-                ->get(['id', 'study_group_id']);
+                ->get(['id', 'study_group_id', 'quest_group_id']);
 
-            $publicQuestIds = [];
-            $groupQuestIdsByGroup = [];
+            $publicQuestRows = [];
+            $questRowsByGroup = [];
             foreach ($allQuests as $quest) {
-                if (is_null($quest->study_group_id)) {
-                    $publicQuestIds[] = (int) $quest->id;
+                $row = [
+                    'id' => (int) $quest->id,
+                    'study_group_id' => is_null($quest->study_group_id) ? null : (int) $quest->study_group_id,
+                    'quest_group_id' => is_null($quest->quest_group_id) ? null : (int) $quest->quest_group_id,
+                ];
+
+                if ($row['study_group_id'] === null) {
+                    $publicQuestRows[] = $row;
                 } else {
-                    $groupId = (int) $quest->study_group_id;
-                    $groupQuestIdsByGroup[$groupId][] = (int) $quest->id;
+                    $questRowsByGroup[$row['study_group_id']][] = $row;
                 }
             }
+
+            $questGroupsByClassId = QuestGroup::query()
+                ->whereIn('study_group_id', array_keys($questRowsByGroup))
+                ->ordered()
+                ->get(['id', 'study_group_id', 'name', 'weight_percent', 'sort_order'])
+                ->groupBy('study_group_id')
+                ->map(fn ($rows) => $rows->map(fn (QuestGroup $questGroup) => [
+                    'id' => (int) $questGroup->id,
+                    'name' => (string) $questGroup->name,
+                    'weight_percent' => (int) $questGroup->weight_percent,
+                    'sort_order' => (int) $questGroup->sort_order,
+                ])->values()->all())
+                ->all();
+
+            $gradeAggregator = app(QuestGradeAggregator::class);
 
             $userGroupIdsMap = DB::table('group_user')
                 ->whereIn('user_id', $userIds)
@@ -151,29 +173,28 @@ class AdminUserController extends Controller
                 }
             }
 
-            $pageUsers->transform(function ($user) use ($publicQuestIds, $groupQuestIdsByGroup, $userGroupIdsMap, $latestGradeByUserQuest) {
+            $pageUsers->transform(function ($user) use ($publicQuestRows, $questRowsByGroup, $questGroupsByClassId, $userGroupIdsMap, $latestGradeByUserQuest, $gradeAggregator) {
                 $uid = (int) $user->id;
 
-                $availableQuestIds = $publicQuestIds;
-                $userGroupIds = $userGroupIdsMap->get($uid, []);
-                foreach ($userGroupIds as $groupId) {
-                    if (isset($groupQuestIdsByGroup[$groupId])) {
-                        $availableQuestIds = array_merge($availableQuestIds, $groupQuestIdsByGroup[$groupId]);
+                $accessibleQuestRows = $publicQuestRows;
+                $groupsByClassForUser = [];
+                foreach ($userGroupIdsMap->get($uid, []) as $groupId) {
+                    foreach ($questRowsByGroup[$groupId] ?? [] as $questRow) {
+                        $accessibleQuestRows[] = $questRow;
+                    }
+
+                    if (isset($questGroupsByClassId[$groupId])) {
+                        $groupsByClassForUser[$groupId] = $questGroupsByClassId[$groupId];
                     }
                 }
 
-                $availableQuestIds = array_values(array_unique($availableQuestIds));
-                $totalAvailableQuests = count($availableQuestIds);
+                $gradeStats = $gradeAggregator->compute(
+                    $accessibleQuestRows,
+                    $latestGradeByUserQuest[$uid] ?? [],
+                    $groupsByClassForUser,
+                );
 
-                $gradeSum = 0;
-                $userLatestGrades = $latestGradeByUserQuest[$uid] ?? [];
-                foreach ($availableQuestIds as $questId) {
-                    $gradeSum += (int) ($userLatestGrades[$questId] ?? 0);
-                }
-
-                $user->avg_grade = $totalAvailableQuests > 0
-                    ? round($gradeSum / $totalAvailableQuests, 1)
-                    : 0;
+                $user->avg_grade = (float) ($gradeStats['total'] ?? 0);
                 $user->level_display = LevelingService::levelFromExp((int) ($user->exp ?? 0));
                 $user->highest_grade = (int) ($user->highest_grade ?? 0);
 

@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
 import NotificationBell from '@/Components/NotificationBell.vue';
 import { useUserTheme } from '@/Composables/useUserTheme';
+import { badgeImageFor } from '@/Utils/levelBadge';
 import { toast } from '@/Utils/Alert';
 
 const props = defineProps({
@@ -45,6 +46,8 @@ const applyNavbarTheme = async () => {
 const normalizedUserRole = computed(() => String(auth.value?.user?.role || '').trim().toLowerCase());
 const isStaff = computed(() => ['super_admin', 'admin', 'mentor'].includes(normalizedUserRole.value));
 const canAccessDoopLab = computed(() => Boolean(auth.value?.user?.can_access_dooplab));
+const userBadge = computed(() => auth.value?.user?.level_progress?.badge || null);
+const userBadgeImage = computed(() => badgeImageFor(userBadge.value));
 const staffNavLabel = computed(() => {
     if (normalizedUserRole.value === 'super_admin') return 'Super Admin';
     if (normalizedUserRole.value === 'mentor') return 'Mentor';
@@ -95,7 +98,8 @@ const handleLogout = () => {
                     </Link>
 
                     <Link v-if="!isStaff" :href="route('profile.dashboard')" class="nav-action nav-action--profile" @click="closeMobileMenu">
-                        <i class="fi fi-rr-user text-[10px] leading-none"></i>
+                        <img v-if="userBadgeImage" :src="userBadgeImage" alt="" class="nav-profile-badge">
+                        <i v-else class="fi fi-rr-user text-[10px] leading-none"></i>
                         Profile
                     </Link>
 
@@ -183,7 +187,8 @@ const handleLogout = () => {
                     class="nav-action nav-action--profile w-full justify-center"
                     @click="closeMobileMenu"
                 >
-                    <i class="fi fi-rr-user text-[10px] leading-none"></i>
+                    <img v-if="userBadgeImage" :src="userBadgeImage" alt="" class="nav-profile-badge">
+                    <i v-else class="fi fi-rr-user text-[10px] leading-none"></i>
                     Profile
                 </Link>
 

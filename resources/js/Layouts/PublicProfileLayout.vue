@@ -13,6 +13,10 @@ defineProps({
         type: Boolean,
         default: false,
     },
+    lightSurface: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const { themeMode } = useUserTheme();
@@ -25,11 +29,15 @@ const { themeMode } = useUserTheme();
 
     <div
         data-app-surface="user"
-        :data-theme="themeMode"
+        :data-theme="lightSurface ? 'light' : themeMode"
         class="user-theme-root user-theme-root--public-profile font-['Press_Start_2P'] selection:bg-[var(--accent)] relative isolate flex flex-col"
-        :class="fullBleed ? 'h-screen overflow-hidden' : 'min-h-screen overflow-x-hidden'"
+        :class="[fullBleed ? 'h-screen overflow-hidden' : 'min-h-screen overflow-x-hidden', lightSurface ? 'user-theme-root--portfolio' : '']"
     >
-        <AppBackgroundLayer />
+        <AppBackgroundLayer v-if="!lightSurface" />
+        <div v-else aria-hidden="true" class="portfolio-surface fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+            <div class="portfolio-surface__grid" />
+            <div class="portfolio-surface__glow" />
+        </div>
 
         <UserNavbar :show-guest-actions="true" />
 
@@ -91,5 +99,33 @@ const { themeMode } = useUserTheme();
 
 [data-theme='light'].user-theme-root--public-profile .user-theme-footer .user-theme-muted {
     color: rgba(247, 247, 247, 0.72) !important;
+}
+
+.portfolio-surface {
+    background-color: #f4edda;
+}
+
+.user-theme-root--portfolio {
+    background-color: #f4edda;
+}
+
+.portfolio-surface__grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(18, 35, 53, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(18, 35, 53, 0.055) 1px, transparent 1px);
+    background-size: 24px 24px;
+    -webkit-mask-image: radial-gradient(circle at 50% 18%, #000 0%, transparent 88%);
+    mask-image: radial-gradient(circle at 50% 18%, #000 0%, transparent 88%);
+}
+
+.portfolio-surface__glow {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 12% 6%, rgba(8, 127, 127, 0.18), transparent 34%),
+        radial-gradient(circle at 88% 2%, rgba(250, 204, 21, 0.18), transparent 30%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 42%);
 }
 </style>

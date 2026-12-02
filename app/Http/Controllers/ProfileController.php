@@ -10,9 +10,11 @@ use App\Models\CreationCollaborator;
 use App\Models\CreationPhoto;
 use App\Models\JobRole;
 use App\Models\Quest;
+use App\Models\QuestGroup;
 use App\Models\Submission;
 use App\Models\User;
 use App\Support\Cache\CacheVersion;
+use App\Services\Grading\QuestGradeAggregator;
 use App\Services\LevelingService;
 use App\Services\QuestEffectiveSubmissionService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -376,9 +378,8 @@ class ProfileController extends Controller
                 }
             })
             ->publishedForAverage()
-            ->get(['id', 'study_group_id', 'grading_attempt']);
+            ->get(['id', 'study_group_id', 'quest_group_id', 'grading_attempt']);
 
-        $totalAvailableQuests = (int) $availableQuests->count();
         $availableQuestIds = $availableQuests
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
@@ -407,32 +408,51 @@ class ProfileController extends Controller
             })
             ->filter();
 
-        $gradeSum = 0;
-        $gradeSumByGroup = [];
+        $gradesByQuestId = [];
         $completedCountByGroup = [];
 
         foreach ($effectiveSubmissions as $submission) {
-            $grade = (int) ($submission->grade ?? 0);
-            $status = (string) ($submission->status ?? '');
-            $quest = $availableQuests->firstWhere('id', (int) $submission->quest_id);
-            $groupKey = is_null($quest?->study_group_id) ? 0 : (int) $quest->study_group_id;
+            $questId = (int) $submission->quest_id;
+            $gradesByQuestId[$questId] = (int) ($submission->grade ?? 0);
 
-            $gradeSum += $grade;
-            $gradeSumByGroup[$groupKey] = (int) ($gradeSumByGroup[$groupKey] ?? 0) + $grade;
-
-            if (in_array($status, ['Approved', 'Rejected'], true)) {
+            if (in_array((string) ($submission->status ?? ''), ['Approved', 'Rejected'], true)) {
+                $quest = $availableQuests->firstWhere('id', $questId);
+                $groupKey = is_null($quest?->study_group_id) ? 0 : (int) $quest->study_group_id;
                 $completedCountByGroup[$groupKey] = (int) ($completedCountByGroup[$groupKey] ?? 0) + 1;
             }
         }
 
-        $averageGrade = $totalAvailableQuests > 0
-            ? round($gradeSum / $totalAvailableQuests, 1)
-            : 0;
+        $questGroupsByClass = empty($userGroupIds)
+            ? []
+            : QuestGroup::query()
+                ->whereIn('study_group_id', $userGroupIds)
+                ->ordered()
+                ->get(['id', 'study_group_id', 'name', 'weight_percent', 'sort_order'])
+                ->groupBy('study_group_id')
+                ->map(fn ($rows) => $rows->map(fn (QuestGroup $group) => [
+                    'id' => (int) $group->id,
+                    'name' => (string) $group->name,
+                    'weight_percent' => (int) $group->weight_percent,
+                    'sort_order' => (int) $group->sort_order,
+                ])->values()->all())
+                ->all();
+
+        $gradeStats = app(QuestGradeAggregator::class)->compute(
+            $availableQuests->map(fn (Quest $quest) => [
+                'id' => (int) $quest->id,
+                'study_group_id' => $quest->study_group_id,
+                'quest_group_id' => $quest->quest_group_id,
+            ])->all(),
+            $gradesByQuestId,
+            $questGroupsByClass,
+        );
+
+        $averageGrade = (float) $gradeStats['total'];
 
         $totalCompleted = (int) array_sum($completedCountByGroup);
 
         $classAverages = collect($questCountByGroup)
-            ->map(function (int $totalQuests, int $groupKey) use ($groupNamesById, $gradeSumByGroup, $completedCountByGroup) {
+            ->map(function (int $totalQuests, int $groupKey) use ($groupNamesById, $gradeStats, $completedCountByGroup) {
                 if ($totalQuests <= 0) {
                     return null;
                 }
@@ -441,11 +461,15 @@ class ProfileController extends Controller
                 $className = $isGeneralClass
                     ? 'General'
                     : (string) ($groupNamesById[$groupKey] ?? "Class {$groupKey}");
+                $classStats = $gradeStats['classes'][$groupKey] ?? [];
 
                 return [
                     'study_group_id' => $isGeneralClass ? null : $groupKey,
                     'class_name' => $className,
-                    'average_grade' => round(((int) ($gradeSumByGroup[$groupKey] ?? 0)) / $totalQuests, 1),
+                    'average_grade' => (float) ($classStats['total'] ?? 0),
+                    'weighted' => (bool) ($classStats['weighted'] ?? false),
+                    'weight_total' => (int) ($classStats['weight_total'] ?? 0),
+                    'groups' => $classStats['groups'] ?? [],
                     'total_quests' => $totalQuests,
                     'completed_quests' => (int) ($completedCountByGroup[$groupKey] ?? 0),
                     'is_general' => $isGeneralClass,
@@ -461,6 +485,9 @@ class ProfileController extends Controller
                 'study_group_id' => $item['study_group_id'],
                 'class_name' => $item['class_name'],
                 'average_grade' => $item['average_grade'],
+                'weighted' => $item['weighted'],
+                'weight_total' => $item['weight_total'],
+                'groups' => $item['groups'],
                 'total_quests' => $item['total_quests'],
                 'completed_quests' => $item['completed_quests'],
             ])

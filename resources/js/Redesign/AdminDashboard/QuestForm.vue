@@ -6,7 +6,7 @@ import AdminSidebar from './AdminSidebar.vue';
 import QuestDescriptionEditor from '@/Components/Quests/QuestDescriptionEditor.vue';
 import { toAppDateTimeLocal } from './dateTime';
 
-const props = defineProps({ quest: Object, selectedStudyGroup: Object, studyGroups: Array, taskBanks: Array, jobRoles: Array, rubrics: Array, timezone: { type: String, default: 'UTC' } });
+const props = defineProps({ quest: Object, selectedStudyGroup: Object, studyGroups: Array, questGroups: { type: Array, default: () => [] }, taskBanks: Array, jobRoles: Array, rubrics: Array, timezone: { type: String, default: 'UTC' } });
 const page = usePage();
 const isEdit = computed(() => Boolean(props.quest?.uuid));
 const isMentor = computed(() => page.props.auth?.user?.role === 'mentor');
@@ -23,15 +23,21 @@ const form = useForm({
     grading_attempt: props.quest?.grading_attempt || 'highest', schedule_type: props.quest?.schedule_type || 'manual',
     available_from: localDate(props.quest?.available_from), available_until: localDate(props.quest?.available_until),
     study_group_id: props.selectedStudyGroup?.id ?? props.quest?.study_group_id ?? (isMentor.value ? props.studyGroups?.[0]?.id ?? null : null),
+    quest_group_id: props.quest?.quest_group_id ?? null,
     task_bank_id: props.quest?.task_bank_id ?? null, rubric_id: props.quest?.rubric_id ?? null,
     redesign_form: 1, redesign_scope: props.selectedStudyGroup?.uuid || null,
 });
 const groups = computed(() => (props.studyGroups || []).filter(group => !selectedJob.value || String(group.job_id) === selectedJob.value));
+const questGroupOptions = computed(() => (props.questGroups || []).filter(group => Number(group.study_group_id) === Number(form.study_group_id)));
 const banks = computed(() => (props.taskBanks || []).filter(bank => !selectedJob.value || String(bank.job_role_id) === selectedJob.value));
 const dateError = computed(() => form.schedule_type === 'once' && form.available_from && form.available_until && form.available_until <= form.available_from
     ? 'Waktu sembunyikan harus setelah waktu tampil mulai.' : '');
 watch(() => form.difficulty, value => { form.reward_gold = rankRewards[value] || 0; form.reward_exp = rankRewards[value] || 0; });
 watch(() => form.task_bank_id, () => { form.rubric_id = null; });
+watch(() => form.quest_type, value => { if (value !== 'main') form.quest_group_id = null; });
+watch(() => form.study_group_id, () => {
+    if (!questGroupOptions.value.some(group => Number(group.id) === Number(form.quest_group_id))) form.quest_group_id = null;
+});
 watch(() => form.schedule_type, value => { if (value === 'once') form.is_active = true; else { form.available_from = ''; form.available_until = ''; } });
 watch(selectedJob, () => {
     if (!groups.value.some(group => Number(group.id) === Number(form.study_group_id))) form.study_group_id = null;
@@ -39,7 +45,7 @@ watch(selectedJob, () => {
 });
 const save = () => {
     if (form.processing || dateError.value) return;
-    form.transform(data => ({ ...data, study_group_id: data.study_group_id || null, task_bank_id: data.task_bank_id || null, rubric_id: data.task_bank_id ? null : data.rubric_id || null,
+    form.transform(data => ({ ...data, study_group_id: data.study_group_id || null, quest_group_id: data.quest_type === 'main' && data.study_group_id ? (data.quest_group_id || null) : null, task_bank_id: data.task_bank_id || null, rubric_id: data.task_bank_id ? null : data.rubric_id || null,
         max_attempts: data.attempt_mode === 'limited' ? Number(data.max_attempts) || null : null, deadline: data.deadline || null,
         available_from: data.schedule_type === 'once' ? data.available_from || null : null, available_until: data.schedule_type === 'once' ? data.available_until || null : null,
         is_active: data.is_active ? 1 : 0 }));
@@ -70,6 +76,7 @@ const save = () => {
                 <label>Sembunyikan pada<input v-model="form.available_until" type="datetime-local" :disabled="form.schedule_type !== 'once'" :min="form.available_from || undefined" /><small v-if="form.errors.available_until || dateError" class="error">{{ form.errors.available_until || dateError }}</small></label>
                 <label>Job scope<select v-model="selectedJob" :disabled="!!selectedStudyGroup || isMentor"><option value="">Semua job</option><option v-for="job in jobRoles" :key="job.id" :value="String(job.id)">{{ job.name }}</option></select><small class="hint">Membantu menyaring pilihan study group dan task bank.</small></label>
                 <label>Study group<select v-model="form.study_group_id" :disabled="!!selectedStudyGroup"><option :value="null">Quest umum</option><option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option></select><small v-if="form.errors.study_group_id" class="error">{{ form.errors.study_group_id }}</small></label>
+                <label v-if="form.quest_type === 'main'">Kelompok nilai<select v-model="form.quest_group_id" :disabled="!form.study_group_id"><option :value="null">Tanpa kelompok</option><option v-for="questGroup in questGroupOptions" :key="questGroup.id" :value="questGroup.id">{{ questGroup.name }} ({{ questGroup.weight_percent }}%)</option></select><small class="hint">Hanya untuk quest main. Quest tanpa kelompok tidak masuk nilai berbobot.</small><small v-if="form.errors.quest_group_id" class="error">{{ form.errors.quest_group_id }}</small></label>
                 <label>Task bank<select v-model="form.task_bank_id"><option :value="null">Tanpa task bank</option><option v-for="bank in banks" :key="bank.id" :value="bank.id">{{ bank.name }}</option></select><small v-if="form.errors.task_bank_id" class="error">{{ form.errors.task_bank_id }}</small></label>
                 <label>Rubric override<select v-model="form.rubric_id" :disabled="!!form.task_bank_id"><option :value="null">Tanpa rubrik (skor manual)</option><option v-for="rubric in rubrics" :key="rubric.id" :value="rubric.id">{{ rubric.title }}</option></select><small v-if="form.errors.rubric_id" class="error">{{ form.errors.rubric_id }}</small></label>
             </div><div class="form-actions"><button type="submit" class="primary" :disabled="form.processing">{{ form.processing ? 'Menyimpan...' : 'Simpan quest' }}</button><Link :href="backUrl" class="secondary">Batal</Link></div></form>

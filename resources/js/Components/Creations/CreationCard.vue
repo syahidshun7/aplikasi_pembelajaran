@@ -10,9 +10,15 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    variant: {
+        type: String,
+        default: 'dark',
+    },
 });
 
 const emit = defineEmits(['open', 'appreciate', 'insight']);
+
+const isLight = computed(() => props.variant === 'light');
 
 const statusClass = computed(() => {
     const status = String(props.creation?.status || '');
@@ -44,7 +50,7 @@ const previewClass = computed(() => {
 </script>
 
 <template>
-    <article class="hall-creation-card group w-full overflow-hidden border-2 border-slate-700 bg-[#121722]/90 shadow-[6px_6px_0_rgba(0,0,0,0.35)] transition-colors hover:border-cyan-500/60">
+    <article class="hall-creation-card group w-full overflow-hidden border-2 border-slate-700 bg-[#121722]/90 shadow-[6px_6px_0_rgba(0,0,0,0.35)] transition-colors hover:border-cyan-500/60" :class="isLight ? 'hall-creation-card--light' : ''">
         <button
             type="button"
             class="block w-full text-left"
@@ -134,7 +140,7 @@ const previewClass = computed(() => {
 
             <button
                 type="button"
-                class="inline-flex items-center gap-1 text-[8px] text-slate-400 transition-colors hover:text-cyan-300"
+                class="hall-creation-insight-btn inline-flex items-center gap-1 text-[8px] text-slate-400 transition-colors hover:text-cyan-300"
                 @click="emit('insight', creation)"
             >
                 <i class="fi fi-rr-comment-alt text-[10px]" />
@@ -143,3 +149,84 @@ const previewClass = computed(() => {
         </div>
     </article>
 </template>
+
+<style scoped>
+.hall-creation-card--light {
+    border-color: #122335;
+    background: #fff9ed;
+    box-shadow: 5px 5px 0 rgba(18, 35, 53, 0.14);
+}
+
+.hall-creation-card--light:hover {
+    border-color: #087f7f;
+}
+
+.hall-creation-card--light .hall-creation-preview {
+    border-bottom-color: #cbbfa5;
+    background: linear-gradient(145deg, #d9eeea 0%, #fff9ed 55%, #f2e6c9 100%);
+}
+
+.hall-creation-card--light .hall-creation-preview i {
+    color: #087f7f;
+}
+
+.hall-creation-card--light .hall-creation-title {
+    color: #122335;
+}
+
+.hall-creation-card--light .hall-creation-author {
+    color: #526a80;
+}
+
+.hall-creation-card--light .hall-creation-category,
+.hall-creation-card--light .hall-creation-team {
+    border-color: #a7d7c9;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.hall-creation-card--light .creation-status--finished {
+    border-color: #047857;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.hall-creation-card--light .creation-status--refining {
+    border-color: #b45309;
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.hall-creation-card--light .creation-status--crafting {
+    border-color: #0e7490;
+    background: #ecfeff;
+    color: #0e7490;
+}
+
+.hall-creation-card--light .hall-creation-progress {
+    border-color: #cbbfa5;
+    background: #e7dfcd;
+}
+
+.hall-creation-card--light .hall-creation-progress > div {
+    background: #087f7f;
+}
+
+.hall-creation-card--light .hall-creation-actions {
+    border-top-color: #cbbfa5;
+}
+
+.hall-creation-card--light .hall-creation-appreciate-btn,
+.hall-creation-card--light .hall-creation-insight-btn {
+    color: #526a80;
+}
+
+.hall-creation-card--light .hall-creation-appreciate-btn:hover,
+.hall-creation-card--light .hall-creation-insight-btn:hover {
+    color: #087f7f;
+}
+
+.hall-creation-card--light .hall-creation-appreciate-btn.is-appreciated {
+    color: #be123c;
+}
+</style>

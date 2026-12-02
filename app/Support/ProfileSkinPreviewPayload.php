@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Creation;
 use App\Models\CreationAppreciation;
 use App\Models\User;
+use App\Services\LevelingService;
 
 class ProfileSkinPreviewPayload
 {
@@ -19,6 +20,8 @@ class ProfileSkinPreviewPayload
         $profilePhoto = (string) ($user->profile_photo ? asset('storage/'.$user->profile_photo) : '');
         $skills = $detail?->skills ?: [];
         $creations = self::publicCreations($user);
+        $level = max(1, (int) ($user->lvl ?? 1));
+        $badge = LevelingService::badgeForLevel($level);
 
         return [
             'type' => 'dooptech:profile-skin-data',
@@ -40,13 +43,16 @@ class ProfileSkinPreviewPayload
                 'skills' => $skills,
                 'created_at' => optional($user->created_at)->toISOString(),
                 'joined_at' => optional($user->created_at)->toISOString(),
-                'lvl' => (int) ($user->lvl ?? 0),
+                'lvl' => $level,
                 'level_progress' => [
-                    'level' => (int) ($user->lvl ?? 0),
-                    'title' => '',
+                    'level' => $level,
+                    'title' => (string) ($badge['title'] ?? ''),
+                    'badge' => $badge,
                     'progress' => 0,
                     'progress_percent' => 0,
                 ],
+                'badge' => $badge,
+                'badge_image' => '/images/badges/'.($badge['key'] ?? 'pemula').'.svg',
             ],
             'activeSkin' => null,
             'stats' => [

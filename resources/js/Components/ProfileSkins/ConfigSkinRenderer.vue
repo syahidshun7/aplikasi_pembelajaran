@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import LevelEmblem from '@/Components/LevelEmblem.vue';
 
 const props = defineProps({
     user: {
@@ -41,6 +42,7 @@ const creationLimit = computed(() => Number(sectionConfig('creations')?.limit ||
 const classLimit = computed(() => Number(sectionConfig('classes')?.limit || 5));
 const displayName = computed(() => props.user?.username || props.user?.name || 'Unknown Hero');
 const levelProgress = computed(() => props.user?.level_progress || {});
+const userBadge = computed(() => levelProgress.value?.badge || null);
 const skills = computed(() => {
     if (Array.isArray(props.user?.skills)) {
         return props.user.skills.filter(Boolean);
@@ -83,6 +85,9 @@ const statItems = computed(() => [
                     <span>{{ roleLabel }}</span>
                     <span v-if="user.job_name">{{ user.job_name }}</span>
                     <span v-if="user.location">{{ user.location }}</span>
+                </div>
+                <div v-if="userBadge" class="config-badge-line">
+                    <LevelEmblem :badge="userBadge" :size="52" />
                 </div>
             </div>
 
@@ -241,6 +246,10 @@ const statItems = computed(() => [
     border-radius: 50%;
     object-fit: cover;
     box-shadow: 0 26px 70px color-mix(in srgb, var(--cfg-accent) 26%, transparent);
+}
+
+.config-badge-line {
+    margin-top: 18px;
 }
 
 .config-level {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Quest;
+use App\Models\QuestGroup;
 use App\Models\JobRole;
 use App\Models\Rubric;
 use App\Models\ShopItem;
@@ -266,21 +267,31 @@ class QuestController extends Controller
             'view' => ['nullable', 'in:active,trash'],
             'quest_type' => ['nullable', 'in:all,main,optional'],
             'status' => ['nullable', 'in:Available,In-Progress,Done'],
+            'quest_group_id' => ['nullable', 'string', 'max:32'],
         ]);
 
         $search = trim((string) ($validated['search'] ?? ''));
         $view = (string) ($validated['view'] ?? 'active');
         $questType = (string) ($validated['quest_type'] ?? 'all');
         $status = $request->routeIs('redesign.quests*') || $request->routeIs('redesign.study-groups.quests') ? (string) ($validated['status'] ?? '') : '';
+        $questGroupFilter = trim((string) ($validated['quest_group_id'] ?? ''));
 
         $adminQuestQuery = Quest::query()
             ->when($view === 'trash', fn ($query) => $query->onlyTrashed())
             ->when($scopedGroup, fn ($query) => $query->where('study_group_id', (int) $scopedGroup->id))
             ->when($questType !== 'all', fn ($query) => $query->where('quest_type', $questType))
             ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($questGroupFilter === 'ungrouped', fn ($query) => $query->whereNull('quest_group_id'))
+            ->when(
+                $questGroupFilter !== '' && $questGroupFilter !== 'ungrouped' && ctype_digit($questGroupFilter),
+                fn ($query) => $query->where('quest_group_id', (int) $questGroupFilter)
+            )
             ->with([
                 'studyGroup' => function ($query) {
                     $query->withTrashed();
+                },
+                'questGroup' => function ($query) {
+                    $query->select('id', 'name', 'weight_percent');
                 },
                 'taskBank' => function ($query) {
                     $query->withTrashed()->select('id', 'uuid', 'name', 'assessment_type', 'job_role_id');
@@ -314,6 +325,26 @@ class QuestController extends Controller
             $studyGroupQuery->where('job_id', $this->requireMentorJobId());
         }
 
+        $accessibleStudyGroupIds = (clone $studyGroupQuery)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $questGroupOptions = empty($accessibleStudyGroupIds)
+            ? collect()
+            : QuestGroup::query()
+                ->whereIn('study_group_id', $accessibleStudyGroupIds)
+                ->ordered()
+                ->with('studyGroup:id,name')
+                ->get(['id', 'study_group_id', 'name', 'weight_percent'])
+                ->map(fn (QuestGroup $questGroup) => [
+                    'id' => (int) $questGroup->id,
+                    'study_group_id' => (int) $questGroup->study_group_id,
+                    'study_group_name' => (string) ($questGroup->studyGroup?->name ?? ''),
+                    'name' => (string) $questGroup->name,
+                    'weight_percent' => (int) $questGroup->weight_percent,
+                ])->values();
+
         $taskBankQuery = TaskBank::query()
             ->with('jobRole:id,name')
             ->where('is_active', true)
@@ -338,6 +369,9 @@ class QuestController extends Controller
                             ->orWhere('status', 'like', "%{$search}%")
                             ->orWhereHas('studyGroup', function ($sq) use ($search) {
                                 $sq->where('name', 'like', "%{$search}%");
+                            })
+                            ->orWhereHas('questGroup', function ($qg) use ($search) {
+                                $qg->where('name', 'like', "%{$search}%");
                             });
                     });
                 })
@@ -346,6 +380,7 @@ class QuestController extends Controller
                 ->withQueryString(),
 
             'studyGroups' => $studyGroupQuery->get(),
+            'questGroups' => $questGroupOptions,
             'taskBanks' => $taskBankQuery->get(['id', 'uuid', 'name', 'assessment_type', 'job_role_id']),
             'jobRoles' => JobRole::query()
                 ->active()
@@ -358,6 +393,7 @@ class QuestController extends Controller
                 'view' => $view,
                 'quest_type' => $questType,
                 'status' => $status,
+                'quest_group_id' => $questGroupFilter,
             ],
             'selectedStudyGroup' => $scopedGroup ? [
                 'uuid' => (string) $scopedGroup->uuid,
@@ -443,6 +479,29 @@ class QuestController extends Controller
             $rubrics->where('mentor_id', (int) $request->user()?->id);
         }
 
+        $questGroupsClassId = (int) ($scopedGroup?->id ?? $quest?->study_group_id ?? 0);
+        $accessibleStudyGroupIds = (clone $studyGroups)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($questGroupsClassId > 0 && ! in_array($questGroupsClassId, $accessibleStudyGroupIds, true)) {
+            $accessibleStudyGroupIds[] = $questGroupsClassId;
+        }
+
+        $questGroups = empty($accessibleStudyGroupIds)
+            ? collect()
+            : QuestGroup::query()
+                ->whereIn('study_group_id', $accessibleStudyGroupIds)
+                ->ordered()
+                ->get(['id', 'study_group_id', 'name', 'weight_percent'])
+                ->map(fn (QuestGroup $questGroup) => [
+                    'id' => (int) $questGroup->id,
+                    'study_group_id' => (int) $questGroup->study_group_id,
+                    'name' => (string) $questGroup->name,
+                    'weight_percent' => (int) $questGroup->weight_percent,
+                ])->values();
+
         return Inertia::render('Redesign/AdminDashboard/QuestForm', [
             'quest' => $quest,
             'timezone' => config('app.timezone'),
@@ -453,6 +512,7 @@ class QuestController extends Controller
                 'job_id' => (int) $scopedGroup->job_id,
             ] : null,
             'studyGroups' => $studyGroups->orderBy('name')->get(),
+            'questGroups' => $questGroups,
             'taskBanks' => $taskBanks->get(['id', 'uuid', 'name', 'assessment_type', 'job_role_id', 'is_active']),
             'jobRoles' => JobRole::query()->active()->orderBy('name')->get(['id', 'name']),
             'rubrics' => $rubrics->get(['id', 'title']),
@@ -473,6 +533,7 @@ class QuestController extends Controller
             'grading_attempt' => 'nullable|in:highest,latest,first',
             'is_active' => 'nullable|boolean',
             'study_group_id' => 'nullable|exists:study_groups,id',
+            'quest_group_id' => 'nullable|exists:quest_groups,id',
             'task_bank_id' => 'nullable|exists:task_banks,id',
             'rubric_id' => 'nullable|exists:rubrics,id',
             'deadline' => 'nullable|date',
@@ -486,6 +547,7 @@ class QuestController extends Controller
         unset($validated['redesign_scope']);
 
         $validated = $this->normalizeQuestSchedulePayload($validated);
+        $this->normalizeQuestGroupForType($validated);
 
         $goldTable = [
             'S-Rank' => 5000,
@@ -544,6 +606,7 @@ class QuestController extends Controller
             'grading_attempt' => 'nullable|in:highest,latest,first',
             'is_active' => 'nullable|boolean',
             'study_group_id' => 'nullable|exists:study_groups,id',
+            'quest_group_id' => 'nullable|exists:quest_groups,id',
             'task_bank_id' => 'nullable|exists:task_banks,id',
             'rubric_id' => 'nullable|exists:rubrics,id',
             'deadline' => 'nullable|date',
@@ -557,6 +620,7 @@ class QuestController extends Controller
         unset($validated['redesign_scope']);
 
         $validated = $this->normalizeQuestSchedulePayload($validated);
+        $this->normalizeQuestGroupForType($validated);
 
         $goldTable = [
             'S-Rank' => 5000,
@@ -1255,6 +1319,47 @@ class QuestController extends Controller
         }
     }
 
+    private function normalizeQuestGroupForType(array &$validated): void
+    {
+        $questType = (string) ($validated['quest_type'] ?? Quest::TYPE_MAIN);
+
+        // Kelompok nilai hanya berlaku untuk quest main. Quest optional tidak boleh masuk kelompok.
+        if ($questType !== Quest::TYPE_MAIN) {
+            $validated['quest_group_id'] = null;
+
+            return;
+        }
+
+        $this->assertQuestGroupMatchesClass($validated['quest_group_id'] ?? null, $validated['study_group_id'] ?? null);
+    }
+
+    private function assertQuestGroupMatchesClass($questGroupId, $studyGroupId): void
+    {
+        $questGroupId = (int) ($questGroupId ?? 0);
+        if ($questGroupId <= 0) {
+            return;
+        }
+
+        $questGroup = QuestGroup::query()->find($questGroupId);
+        if (! $questGroup) {
+            throw ValidationException::withMessages([
+                'quest_group_id' => 'Kelompok nilai tidak ditemukan.',
+            ]);
+        }
+
+        if ((int) ($studyGroupId ?? 0) <= 0) {
+            throw ValidationException::withMessages([
+                'quest_group_id' => 'Kelompok nilai hanya bisa dipakai untuk quest yang memiliki kelas.',
+            ]);
+        }
+
+        if ((int) $questGroup->study_group_id !== (int) $studyGroupId) {
+            throw ValidationException::withMessages([
+                'quest_group_id' => 'Kelompok nilai bukan milik kelas quest ini.',
+            ]);
+        }
+    }
+
     private function resolveQuestRubricId($explicitRubricId, $taskBankId): ?int
     {
         $taskBankId = (int) ($taskBankId ?? 0);
@@ -1308,6 +1413,7 @@ class QuestController extends Controller
     {
         CacheVersion::bump('quests');
         CacheVersion::bump('home');
+        CacheVersion::bump('dashboard');
     }
 
     private function assertMentorCanUseRubricId($rubricId): void

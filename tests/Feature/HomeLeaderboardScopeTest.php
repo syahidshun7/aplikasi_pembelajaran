@@ -146,6 +146,8 @@ test('home leaderboard keeps global job scope and loads class leaderboard lazily
 
     expect($initialGlobal->pluck('id')->map(fn ($id) => (int) $id)->all())->toContain($iotMate->id, $pplgMate->id);
     expect($initialGlobal->pluck('id')->map(fn ($id) => (int) $id)->all())->not->toContain($outsider->id);
+    expect(data_get($initialGlobal->first(), 'level_badge.family'))->toBe('Pemula');
+    expect(data_get($initialGlobal->first(), 'level_badge.stars'))->toBeInt();
 
     $classResponse = $this
         ->actingAs($viewer)
@@ -162,6 +164,7 @@ test('home leaderboard keeps global job scope and loads class leaderboard lazily
     expect($classLeaderboard->pluck('id')->map(fn ($id) => (int) $id)->all())->not->toContain($outsider->id);
     expect((int) ($classLeaderboard->first()['id'] ?? 0))->toBe($viewer->id);
     expect((float) data_get($classLeaderboard->first(), 'class_average_grade', 0))->toBe(90.0);
+    expect(data_get($classLeaderboard->first(), 'level_badge.title'))->toBeString();
 
     $headerClassResponse = $this
         ->actingAs($viewer)

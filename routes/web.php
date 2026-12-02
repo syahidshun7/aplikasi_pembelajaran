@@ -10,6 +10,7 @@ use App\Http\Controllers\AdminQuestController;
 use App\Http\Controllers\AdminShopItemController;
 use App\Http\Controllers\ProfileSkinController;
 use App\Http\Controllers\AdminStudyGroupController;
+use App\Http\Controllers\AdminQuestGroupController;
 use App\Http\Controllers\AdminSubmissionController;
 use App\Http\Controllers\AdminSubmissionManagementController;
 use App\Http\Controllers\AdminTaskBankController;
@@ -618,6 +619,7 @@ Route::middleware(['auth', 'verified', 'role:admin,mentor'])->group(function () 
     Route::post('/admin/study-groups/{uuid}/staff', [AdminStudyGroupController::class, 'assignStaff'])->name('groups.staff.assign');
     Route::delete('/admin/study-groups/{uuid}/staff/{userId}', [AdminStudyGroupController::class, 'removeStaff'])->name('groups.staff.remove');
     Route::get('/admin/study-groups/{uuid}/export-recap', [AdminStudyGroupController::class, 'exportRecap'])->name('groups.export-recap');
+    Route::put('/admin/study-groups/{uuid}/quest-groups', [AdminQuestGroupController::class, 'sync'])->name('groups.quest-groups.sync');
     Route::post('/admin/study-groups', [AdminStudyGroupController::class, 'store'])->name('groups.store');
     Route::put('/admin/study-groups/{uuid}', [AdminStudyGroupController::class, 'update'])->name('groups.update');
     Route::post('/admin/study-groups/{uuid}/requests/{requestId}/approve', [AdminStudyGroupController::class, 'approveRequest'])

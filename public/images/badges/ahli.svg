@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges" role="img" aria-label="Emblem rank Ahli">
+    <!-- laurel left -->
+    <polygon fill="#16a34a" points="8,42 12,42 12,38 8,38"/>
+    <polygon fill="#22c55e" points="6,46 10,46 10,42 6,42"/>
+    <polygon fill="#16a34a" points="4,50 8,50 8,46 4,46"/>
+    <polygon fill="#22c55e" points="6,54 10,54 10,50 6,50"/>
+    <polygon fill="#16a34a" points="10,58 14,58 14,54 10,54"/>
+    <!-- laurel right -->
+    <polygon fill="#16a34a" points="56,42 52,42 52,38 56,38"/>
+    <polygon fill="#22c55e" points="58,46 54,46 54,42 58,42"/>
+    <polygon fill="#16a34a" points="60,50 56,50 56,46 60,46"/>
+    <polygon fill="#22c55e" points="58,54 54,54 54,50 58,50"/>
+    <polygon fill="#16a34a" points="54,58 50,58 50,54 54,54"/>
+    <!-- crown base -->
+    <rect x="10" y="46" width="44" height="8" fill="#b45309"/>
+    <rect x="12" y="42" width="40" height="4" fill="#f59e0b"/>
+    <rect x="14" y="40" width="36" height="2" fill="#fcd34d"/>
+    <!-- left peak -->
+    <polygon fill="#fcd34d" points="12,42 20,42 20,18 16,26 12,22"/>
+    <polygon fill="#fef3c7" points="14,26 18,20 18,40 14,40"/>
+    <rect x="14" y="26" width="4" height="4" fill="#22d3ee"/>
+    <!-- center peak -->
+    <polygon fill="#fcd34d" points="26,42 38,42 38,12 32,4 26,12"/>
+    <polygon fill="#fef3c7" points="30,10 34,10 34,40 30,40"/>
+    <rect x="30" y="14" width="4" height="4" fill="#fb7185"/>
+    <!-- right peak -->
+    <polygon fill="#fcd34d" points="44,42 52,42 52,22 48,26 44,18"/>
+    <polygon fill="#fef3c7" points="46,24 50,18 50,40 46,40"/>
+    <rect x="46" y="26" width="4" height="4" fill="#60a5fa"/>
+    <!-- base jewels -->
+    <rect x="18" y="48" width="4" height="4" fill="#22d3ee"/>
+    <rect x="30" y="48" width="4" height="4" fill="#fb7185"/>
+    <rect x="42" y="48" width="4" height="4" fill="#60a5fa"/>
+    <!-- sparkles -->
+    <rect x="8" y="8" width="2" height="2" fill="#fef3c7"/>
+    <rect x="54" y="8" width="2" height="2" fill="#fef3c7"/>
+    <rect x="32" y="1" width="2" height="2" fill="#fef3c7"/>
+</svg>

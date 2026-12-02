@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges" role="img" aria-label="Emblem rank Mahir">
+    <!-- hex frame -->
+    <polygon fill="#4c1d95" points="32,2 58,16 58,48 32,62 6,48 6,16"/>
+    <polygon fill="#8b5cf6" points="32,5 55,17 55,47 32,59 9,47 9,17"/>
+    <polygon fill="#1e1b4b" points="32,9 52,19 52,45 32,55 12,45 12,19"/>
+    <!-- flame -->
+    <polygon fill="#7c3aed" points="32,6 36,10 36,14 40,14 40,20 44,20 44,28 48,28 48,38 44,38 44,46 40,46 40,52 36,52 36,58 28,58 28,52 24,52 24,46 20,46 20,38 16,38 16,28 20,28 20,20 24,20 24,14 28,14 28,10"/>
+    <polygon fill="#a78bfa" points="32,16 35,19 35,22 38,22 38,27 41,27 41,34 38,38 38,43 35,43 35,47 29,47 29,43 26,43 26,38 23,34 23,27 26,27 26,22 29,22 29,19"/>
+    <polygon fill="#f0abfc" points="32,26 35,30 35,36 33,42 31,42 29,36 29,30"/>
+    <polygon fill="#fdf4ff" points="32,30 33,32 33,36 32,38 31,36 31,32"/>
+    <!-- embers -->
+    <rect x="14" y="18" width="2" height="2" fill="#f0abfc"/>
+    <rect x="48" y="22" width="2" height="2" fill="#f0abfc"/>
+    <rect x="18" y="46" width="2" height="2" fill="#c4b5fd"/>
+    <rect x="44" y="44" width="2" height="2" fill="#c4b5fd"/>
+    <rect x="32" y="4" width="2" height="2" fill="#fdf4ff"/>
+</svg>

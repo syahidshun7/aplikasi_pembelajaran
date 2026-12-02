@@ -6,6 +6,7 @@ import UpdateProfileInformationForm from './Partials/UpdateProfileInformationFor
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
 import { setUserTheme, useUserTheme } from '@/Composables/useUserTheme';
+import LevelEmblem from '@/Components/LevelEmblem.vue';
 import { toast } from '@/Utils/Alert';
 
 const props = defineProps({
@@ -40,6 +41,7 @@ const canTransferGold = computed(() => !Boolean(userData.value?.staff_play_mode)
 const userLvl = computed(() => Number(userData.value?.lvl ?? 1));
 const levelProgress = computed(() => userData.value?.level_progress || {});
 const userLevelTitle = computed(() => levelProgress.value?.title || 'Novice');
+const userBadge = computed(() => levelProgress.value?.badge || null);
 const userExpProgress = computed(() => Number(levelProgress.value?.progress_percent ?? 0));
 const userExpInLevel = computed(() => Number(levelProgress.value?.exp_in_level ?? 0));
 const userExpNeeded = computed(() => Number(levelProgress.value?.exp_needed ?? 0));
@@ -364,17 +366,23 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
 
-                    <div class="w-full h-4 bg-black border-2 border-slate-700 p-[2px] overflow-hidden relative">
-                        <div
-                            class="h-full bg-cyan-500 shadow-[0_0_10px_#06b6d4] transition-all duration-1000"
-                            :style="{ width: userExpProgress + '%' }"
-                        />
-                    </div>
+                    <div class="mt-4 flex items-center gap-4">
+                        <div class="min-w-0 flex-1">
+                            <div class="w-full h-4 bg-black border-2 border-slate-700 p-[2px] overflow-hidden relative">
+                                <div
+                                    class="h-full bg-cyan-500 shadow-[0_0_10px_#06b6d4] transition-all duration-1000"
+                                    :style="{ width: userExpProgress + '%' }"
+                                />
+                            </div>
 
-                    <div class="flex flex-wrap justify-between gap-2 text-[8px] text-slate-400">
-                        <span>LVL. {{ userLvl }} — {{ userLevelTitle }}</span>
-                        <span v-if="!userIsMaxLevel">EXP: {{ userExpInLevel }} / {{ userExpNeeded }}</span>
-                        <span v-else>MAX LEVEL</span>
+                            <div class="mt-2 flex flex-wrap justify-between gap-2 text-[8px] text-slate-400">
+                                <span>LVL. {{ userLvl }} — {{ userLevelTitle }}</span>
+                                <span v-if="!userIsMaxLevel">EXP: {{ userExpInLevel }} / {{ userExpNeeded }}</span>
+                                <span v-else>MAX LEVEL</span>
+                            </div>
+                        </div>
+
+                        <LevelEmblem v-if="userBadge" :badge="userBadge" :size="56" class="shrink-0" />
                     </div>
 
                     <div class="flex flex-wrap gap-2 text-[7px] uppercase text-slate-400">

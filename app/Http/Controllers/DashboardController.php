@@ -10,9 +10,11 @@ use App\Models\Event;
 use App\Models\ErrorLog;
 use App\Models\JobRole;
 use App\Models\Quest;
+use App\Models\QuestGroup;
 use App\Models\StudyGroup;
 use App\Models\Submission;
 use App\Models\User;
+use App\Services\Grading\QuestGradeAggregator;
 use App\Services\LevelingService;
 use App\Services\StudyGroupStaffAccessService;
 use App\Support\Cache\CacheVersion;
@@ -154,11 +156,6 @@ class DashboardController extends Controller
                     ];
                 }
 
-                $publicQuestCount = (int) Quest::query()
-                    ->whereNull('study_group_id')
-                    ->publishedForAverage()
-                    ->count();
-
                 $groupQuestCountByGroupId = Quest::query()
                     ->whereNotNull('study_group_id')
                     ->publishedForAverage()
@@ -173,6 +170,41 @@ class DashboardController extends Controller
                     ->pluck('name', 'id')
                     ->map(fn ($name) => (string) $name)
                     ->all();
+
+                $averageQuestRows = Quest::query()
+                    ->publishedForAverage()
+                    ->get(['id', 'study_group_id', 'quest_group_id']);
+
+                $publicQuestRows = [];
+                $questRowsByStudyGroupId = [];
+                foreach ($averageQuestRows as $questRow) {
+                    $row = [
+                        'id' => (int) $questRow->id,
+                        'study_group_id' => is_null($questRow->study_group_id) ? null : (int) $questRow->study_group_id,
+                        'quest_group_id' => is_null($questRow->quest_group_id) ? null : (int) $questRow->quest_group_id,
+                    ];
+
+                    if ($row['study_group_id'] === null) {
+                        $publicQuestRows[] = $row;
+                    } else {
+                        $questRowsByStudyGroupId[$row['study_group_id']][] = $row;
+                    }
+                }
+
+                $questGroupsByClassId = QuestGroup::query()
+                    ->whereIn('study_group_id', array_keys($questRowsByStudyGroupId))
+                    ->ordered()
+                    ->get(['id', 'study_group_id', 'name', 'weight_percent', 'sort_order'])
+                    ->groupBy('study_group_id')
+                    ->map(fn ($rows) => $rows->map(fn (QuestGroup $questGroup) => [
+                        'id' => (int) $questGroup->id,
+                        'name' => (string) $questGroup->name,
+                        'weight_percent' => (int) $questGroup->weight_percent,
+                        'sort_order' => (int) $questGroup->sort_order,
+                    ])->values()->all())
+                    ->all();
+
+                $gradeAggregator = app(QuestGradeAggregator::class);
 
                 $userGroupIdsMap = DB::table('group_user')
                     ->whereIn('user_id', $userIds)
@@ -204,18 +236,19 @@ class DashboardController extends Controller
                         fn ($join) => $join->on('submissions.id', '=', 'latest.id')
                     )
                     ->leftJoin('quests', 'quests.id', '=', 'submissions.quest_id')
-                    ->get(['submissions.user_id', 'submissions.grade', 'submissions.status', 'quests.study_group_id']);
+                    ->get(['submissions.user_id', 'submissions.quest_id', 'submissions.grade', 'submissions.status', 'quests.study_group_id']);
 
                 foreach ($latestSubmissions as $submission) {
                     $uid = (int) $submission->user_id;
                     $latestGradesByUser[$uid][] = [
+                        'quest_id' => (int) $submission->quest_id,
                         'study_group_id' => is_null($submission->study_group_id) ? null : (int) $submission->study_group_id,
                         'grade' => (int) ($submission->grade ?? 0),
                         'status' => (string) ($submission->status ?? ''),
                     ];
                 }
 
-                $allStudents->transform(function ($user) use ($levelColumn, $publicQuestCount, $groupQuestCountByGroupId, $groupNamesByGroupId, $userGroupIdsMap, $totalCompletedByUser, $latestGradesByUser) {
+                $allStudents->transform(function ($user) use ($levelColumn, $publicQuestRows, $questRowsByStudyGroupId, $questGroupsByClassId, $groupQuestCountByGroupId, $groupNamesByGroupId, $userGroupIdsMap, $totalCompletedByUser, $latestGradesByUser, $gradeAggregator) {
                     $uid = (int) $user->id;
 
                     $groupIds = $userGroupIdsMap[$uid] ?? [];
@@ -224,33 +257,46 @@ class DashboardController extends Controller
                         $groupIdSet[(int) $gid] = true;
                     }
 
-                    $totalAvailableQuests = (int) $publicQuestCount;
+                    $accessibleQuestRows = $publicQuestRows;
+                    $groupsByClassForUser = [];
                     foreach ($groupIdSet as $gid => $_) {
-                        $totalAvailableQuests += (int) ($groupQuestCountByGroupId[(int) $gid] ?? 0);
+                        foreach ($questRowsByStudyGroupId[(int) $gid] ?? [] as $questRow) {
+                            $accessibleQuestRows[] = $questRow;
+                        }
+
+                        if (isset($questGroupsByClassId[(int) $gid])) {
+                            $groupsByClassForUser[(int) $gid] = $questGroupsByClassId[(int) $gid];
+                        }
                     }
 
-                    $gradeSum = 0;
                     $userLatestGrades = $latestGradesByUser[$uid] ?? [];
-                    $gradeSumByGroup = [];
+                    $gradesByQuestId = [];
                     $completedByGroup = [];
                     foreach ($userLatestGrades as $row) {
                         $groupId = $row['study_group_id'] ?? null;
                         $groupKey = is_null($groupId) ? 0 : (int) $groupId;
                         $isAccessible = is_null($groupId) || isset($groupIdSet[(int) $groupId]);
-                        if ($isAccessible) {
-                            $grade = (int) ($row['grade'] ?? 0);
-                            $gradeSum += $grade;
-                            $gradeSumByGroup[$groupKey] = (int) ($gradeSumByGroup[$groupKey] ?? 0) + $grade;
+                        if (! $isAccessible) {
+                            continue;
+                        }
 
-                            if (in_array((string) ($row['status'] ?? ''), ['Approved', 'Rejected'], true)) {
-                                $completedByGroup[$groupKey] = (int) ($completedByGroup[$groupKey] ?? 0) + 1;
-                            }
+                        $questId = (int) ($row['quest_id'] ?? 0);
+                        if ($questId > 0) {
+                            $gradesByQuestId[$questId] = (int) ($row['grade'] ?? 0);
+                        }
+
+                        if (in_array((string) ($row['status'] ?? ''), ['Approved', 'Rejected'], true)) {
+                            $completedByGroup[$groupKey] = (int) ($completedByGroup[$groupKey] ?? 0) + 1;
                         }
                     }
 
-                    $user->avg_grade = $totalAvailableQuests > 0
-                        ? round($gradeSum / $totalAvailableQuests, 1)
-                        : 0;
+                    $gradeStats = $gradeAggregator->compute(
+                        $accessibleQuestRows,
+                        $gradesByQuestId,
+                        $groupsByClassForUser,
+                    );
+
+                    $user->avg_grade = (float) ($gradeStats['total'] ?? 0);
 
                     $user->total_completed = (int) ($totalCompletedByUser[$uid] ?? 0);
                     // Dashboard.vue reads `user.lvl`
@@ -258,12 +304,17 @@ class DashboardController extends Controller
 
                     $classAverages = [];
 
-                    if ($publicQuestCount > 0) {
+                    if (count($publicQuestRows) > 0) {
+                        $classStats = $gradeStats['classes'][0] ?? [];
+
                         $classAverages[] = [
                             'study_group_id' => null,
                             'class_name' => 'General',
-                            'average_grade' => round(((int) ($gradeSumByGroup[0] ?? 0)) / $publicQuestCount, 1),
-                            'total_quests' => (int) $publicQuestCount,
+                            'average_grade' => (float) ($classStats['total'] ?? 0),
+                            'weighted' => (bool) ($classStats['weighted'] ?? false),
+                            'weight_total' => (int) ($classStats['weight_total'] ?? 0),
+                            'groups' => $classStats['groups'] ?? [],
+                            'total_quests' => count($publicQuestRows),
                             'completed_quests' => (int) ($completedByGroup[0] ?? 0),
                         ];
                     }
@@ -274,10 +325,15 @@ class DashboardController extends Controller
                             continue;
                         }
 
+                        $classStats = $gradeStats['classes'][(int) $groupId] ?? [];
+
                         $classAverages[] = [
                             'study_group_id' => (int) $groupId,
                             'class_name' => (string) ($groupNamesByGroupId[(int) $groupId] ?? "Class {$groupId}"),
-                            'average_grade' => round(((int) ($gradeSumByGroup[(int) $groupId] ?? 0)) / $totalGroupQuests, 1),
+                            'average_grade' => (float) ($classStats['total'] ?? 0),
+                            'weighted' => (bool) ($classStats['weighted'] ?? false),
+                            'weight_total' => (int) ($classStats['weight_total'] ?? 0),
+                            'groups' => $classStats['groups'] ?? [],
                             'total_quests' => $totalGroupQuests,
                             'completed_quests' => (int) ($completedByGroup[(int) $groupId] ?? 0),
                         ];

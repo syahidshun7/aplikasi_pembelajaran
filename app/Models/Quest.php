@@ -45,6 +45,7 @@ class Quest extends Model
         'allow_retry_after_approved',
         'is_completed',
         'study_group_id',
+        'quest_group_id',
         'task_bank_id',
         'rubric_id',
         'deadline',
@@ -80,6 +81,11 @@ public function hasBeenApproved(): bool
 public function studyGroup()
 {
     return $this->belongsTo(StudyGroup::class);
+}
+
+public function questGroup()
+{
+    return $this->belongsTo(QuestGroup::class);
 }
 
 public function taskBank()

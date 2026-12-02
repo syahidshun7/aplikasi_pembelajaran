@@ -45,6 +45,65 @@ class LevelingService
         100 => 'Transcendent',
     ];
 
+    /**
+     * Badge families: 5 families x 3 tiers, mapped to the existing titles.
+     * Badge is derived from level (not stored) so it can never desync.
+     *
+     * @var array<string, array{label:string, color:string, icon:string, tiers:array<int, string>}>
+     */
+    private const BADGES = [
+        'pemula' => [
+            'label' => 'Pemula',
+            'color' => '#5eead4',
+            'icon' => '◇',
+            'tiers' => [
+                1 => 'Novice',
+                5 => 'Apprentice',
+                10 => 'Journeyman',
+            ],
+        ],
+        'advance' => [
+            'label' => 'Advance',
+            'color' => '#93c5fd',
+            'icon' => '◈',
+            'tiers' => [
+                15 => 'Adept',
+                20 => 'Skilled',
+                25 => 'Expert',
+            ],
+        ],
+        'mahir' => [
+            'label' => 'Mahir',
+            'color' => '#c4b5fd',
+            'icon' => '⬟',
+            'tiers' => [
+                30 => 'Veteran',
+                35 => 'Elite',
+                40 => 'Master',
+            ],
+        ],
+        'ahli' => [
+            'label' => 'Ahli',
+            'color' => '#fcd34d',
+            'icon' => '♛',
+            'tiers' => [
+                50 => 'Grandmaster',
+                60 => 'Champion',
+                70 => 'Hero',
+            ],
+        ],
+        'legenda' => [
+            'label' => 'Legenda',
+            'color' => '#f9a8d4',
+            'icon' => '✦',
+            'tiers' => [
+                80 => 'Legend',
+                90 => 'Mythic',
+                100 => 'Transcendent',
+            ],
+        ],
+    ];
+
     /** @var array<int,int>|null */
     private static ?array $thresholdCache = null;
 
@@ -113,6 +172,7 @@ class LevelingService
      * @return array{
      *     level:int,
      *     title:string,
+     *     badge:array<string, mixed>,
      *     total_exp:int,
      *     current_level_exp:int,
      *     next_level_exp:int,
@@ -135,6 +195,7 @@ class LevelingService
             return [
                 'level' => self::MAX_LEVEL,
                 'title' => self::titleForLevel(self::MAX_LEVEL),
+                'badge' => self::badgeForLevel(self::MAX_LEVEL),
                 'total_exp' => $totalExp,
                 'current_level_exp' => $currentLevelExp,
                 'next_level_exp' => $currentLevelExp,
@@ -152,6 +213,7 @@ class LevelingService
         return [
             'level' => $level,
             'title' => self::titleForLevel($level),
+            'badge' => self::badgeForLevel($level),
             'total_exp' => $totalExp,
             'current_level_exp' => $currentLevelExp,
             'next_level_exp' => $nextLevelExp,
@@ -173,6 +235,89 @@ class LevelingService
         }
 
         return $title;
+    }
+
+    /**
+     * Resolve the badge family + tier for a level.
+     *
+     * Example: level 7 => Pemula (2 stars, Apprentice), next badge at level 10.
+     *
+     * @return array{
+     *     key:string,
+     *     family:string,
+     *     tier:int,
+     *     stars:int,
+     *     label:string,
+     *     title:string,
+     *     color:string,
+     *     icon:string,
+     *     level:int,
+     *     is_max:bool,
+     *     next:array{level:int, family:string, tier:int, stars:int, label:string, title:string, exp:int}|null
+     * }
+     */
+    public static function badgeForLevel(int $level): array
+    {
+        $level = max(1, min(self::MAX_LEVEL, $level));
+
+        $current = null;
+        $next = null;
+
+        foreach (self::BADGES as $key => $family) {
+            $tier = 0;
+
+            foreach ($family['tiers'] as $threshold => $title) {
+                $tier++;
+
+                if ($level >= $threshold) {
+                    $current = [
+                        'key' => $key,
+                        'family' => $family['label'],
+                        'tier' => $tier,
+                        'stars' => $tier,
+                        'title' => $title,
+                        'color' => $family['color'],
+                        'icon' => $family['icon'],
+                        'level' => (int) $threshold,
+                    ];
+
+                    continue;
+                }
+
+                if ($next === null) {
+                    $next = [
+                        'level' => (int) $threshold,
+                        'family' => $family['label'],
+                        'tier' => $tier,
+                        'stars' => $tier,
+                        'title' => $title,
+                        'exp' => self::expForLevel((int) $threshold),
+                    ];
+                }
+            }
+        }
+
+        $current ??= [
+            'key' => 'pemula',
+            'family' => 'Pemula',
+            'tier' => 1,
+            'stars' => 1,
+            'title' => 'Novice',
+            'color' => self::BADGES['pemula']['color'],
+            'icon' => self::BADGES['pemula']['icon'],
+            'level' => 1,
+        ];
+
+        $current['label'] = $current['family'].' '.str_repeat('★', $current['stars']);
+        $current['is_max'] = $next === null;
+
+        if ($next !== null) {
+            $next['label'] = $next['family'].' '.str_repeat('★', $next['stars']);
+        }
+
+        $current['next'] = $next;
+
+        return $current;
     }
 
     /**

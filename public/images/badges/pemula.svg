@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges" role="img" aria-label="Emblem rank Pemula">
+    <!-- bronze shield rim -->
+    <polygon fill="#7c4a1e" points="12,6 52,6 52,10 58,10 58,34 54,38 54,42 50,46 50,50 46,50 46,54 42,54 42,58 38,58 38,62 26,62 26,58 22,58 22,54 18,54 18,50 14,50 14,46 10,42 10,38 6,34 6,10 12,10"/>
+    <polygon fill="#b07a3a" points="14,8 50,8 50,12 56,12 56,34 52,38 52,42 48,46 48,50 44,50 44,54 40,54 40,58 24,58 24,54 20,54 20,50 16,50 16,46 12,42 12,38 8,34 8,12 14,12"/>
+    <!-- teal shield body -->
+    <polygon fill="#0f766e" points="16,10 48,10 48,14 54,14 54,34 50,38 50,42 46,46 46,50 42,50 42,54 38,54 38,58 26,58 26,54 22,54 22,50 18,50 18,46 14,42 14,38 10,34 10,14 16,14"/>
+    <polygon fill="#2f9e7e" points="20,14 44,14 44,18 50,18 50,34 46,38 46,42 42,46 42,50 38,50 38,54 26,54 26,50 22,50 22,46 18,42 18,38 14,34 14,18 20,18"/>
+    <!-- face highlight -->
+    <polygon fill="#5eead4" points="20,18 24,18 24,34 20,38 16,34"/>
+    <polygon fill="#34d399" points="40,18 44,18 44,34 40,38 36,34"/>
+    <!-- sprout -->
+    <rect x="30" y="30" width="4" height="18" fill="#a7f3d0"/>
+    <rect x="30" y="30" width="1" height="18" fill="#34d399"/>
+    <polygon fill="#34d399" points="30,34 26,34 22,30 18,30 18,26 22,26 26,26 30,30"/>
+    <polygon fill="#a7f3d0" points="34,30 38,26 42,26 46,26 46,30 42,30 38,34 34,34"/>
+    <polygon fill="#6ee7b7" points="30,38 26,38 24,36 24,34 26,34 30,36"/>
+    <polygon fill="#6ee7b7" points="34,36 38,34 40,34 40,36 38,38 34,38"/>
+    <!-- sparkles -->
+    <rect x="9" y="7" width="2" height="2" fill="#fef3c7"/>
+    <rect x="53" y="7" width="2" height="2" fill="#fef3c7"/>
+    <rect x="7" y="42" width="2" height="2" fill="#fef3c7"/>
+    <rect x="55" y="42" width="2" height="2" fill="#fef3c7"/>
+</svg>

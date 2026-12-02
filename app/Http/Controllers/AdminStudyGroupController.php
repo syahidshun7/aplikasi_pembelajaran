@@ -6,10 +6,13 @@ use App\Models\Event;
 use App\Models\EventAttendance;
 use App\Models\JobRole;
 use App\Models\DoopLabRoadmap;
+use App\Models\Quest;
+use App\Models\QuestGroup;
 use App\Models\StudyGroup;
 use App\Models\StudyGroupJoinRequest;
 use App\Notifications\JoinGroupRequestRejectedNotification;
 use App\Models\User;
+use App\Services\Grading\QuestGradeAggregator;
 use App\Services\LevelingService;
 use App\Services\StudyGroupStaffAccessService;
 use App\Support\Cache\CacheVersion;
@@ -39,7 +42,7 @@ class AdminStudyGroupController extends Controller
         abort_unless($access->canAccess($request->user(), $group), 403);
 
         return Inertia::render('Redesign/AdminDashboard/StudyGroupForm', [
-            'group' => $group->only(['uuid', 'name', 'description', 'job_id', 'max_members', 'min_level']),
+            'group' => $group->only(['uuid', 'name', 'description', 'job_id', 'max_members', 'min_level', 'attendance_weight_percent']),
             'jobs' => JobRole::query()->active()->orderBy('name')->get(['id', 'name']),
             'selectedJobId' => (int) $group->job_id,
         ]);
@@ -105,6 +108,7 @@ class AdminStudyGroupController extends Controller
             'description' => 'nullable|string',
             'max_members' => 'required|integer|min:1',
             'min_level' => 'required|integer|min:1|max:100',
+            'attendance_weight_percent' => 'nullable|integer|min:0|max:100',
             'job_id' => 'required|exists:job_roles,id',
         ]);
 
@@ -115,6 +119,7 @@ class AdminStudyGroupController extends Controller
             'description' => $request->description,
             'max_members' => $request->max_members,
             'min_level' => (int) $request->min_level,
+            'attendance_weight_percent' => (int) ($request->attendance_weight_percent ?? 30),
             'job_id' => (int) $request->job_id,
             'invite_code' => $this->generateUniqueInviteCode(),
         ]);
@@ -139,6 +144,7 @@ class AdminStudyGroupController extends Controller
             'description' => 'nullable|string',
             'max_members' => 'required|integer|min:1',
             'min_level' => 'required|integer|min:1|max:100',
+            'attendance_weight_percent' => 'nullable|integer|min:0|max:100',
             'job_id' => 'required|exists:job_roles,id',
         ]);
 
@@ -172,6 +178,7 @@ class AdminStudyGroupController extends Controller
             'description' => $request->description,
             'max_members' => $request->max_members,
             'min_level' => (int) $request->min_level,
+            'attendance_weight_percent' => (int) ($request->attendance_weight_percent ?? $group->attendance_weight_percent ?? 30),
             'job_id' => $newJobId,
         ]);
 
@@ -210,8 +217,30 @@ class AdminStudyGroupController extends Controller
             $group->loadCount(['quests', 'events', 'roadmaps']);
         }
 
+        [$attendanceWeight, $questWeight] = $this->performanceWeights($group);
+
         return Inertia::render('Redesign/AdminDashboard/StudyGroupDetail', [
             'group' => $group,
+            'performanceWeights' => [
+                'attendance' => $attendanceWeight,
+                'quest' => $questWeight,
+            ],
+            'questGroups' => QuestGroup::query()
+                ->where('study_group_id', (int) $group->id)
+                ->ordered()
+                ->withCount('quests')
+                ->get(['id', 'study_group_id', 'name', 'weight_percent', 'sort_order'])
+                ->map(fn (QuestGroup $questGroup) => [
+                    'id' => (int) $questGroup->id,
+                    'name' => (string) $questGroup->name,
+                    'weight_percent' => (int) $questGroup->weight_percent,
+                    'sort_order' => (int) $questGroup->sort_order,
+                    'quests_count' => (int) ($questGroup->quests_count ?? 0),
+                ])
+                ->values(),
+            'questWeightTotal' => (int) QuestGroup::query()
+                ->where('study_group_id', (int) $group->id)
+                ->sum('weight_percent'),
             'operations' => request()->routeIs('redesign.study-groups.show') ? [
                 'quests' => (int) $group->quests_count,
                 'guides' => \App\Models\Guide::query()->where('study_group_id', $group->id)->count(),
@@ -280,7 +309,7 @@ class AdminStudyGroupController extends Controller
             ->where('study_group_id', (int) $group->id)
             ->orderByRaw("CASE WHEN quest_type = 'main' THEN 0 ELSE 1 END")
             ->orderBy('title')
-            ->get(['id', 'uuid', 'title', 'quest_type', 'difficulty', 'grading_attempt']);
+            ->get(['id', 'uuid', 'title', 'quest_type', 'difficulty', 'quest_group_id', 'grading_attempt']);
 
         $questIds = $quests->pluck('id')->map(fn ($id) => (int) $id)->all();
         $submissions = empty($questIds)
@@ -316,12 +345,44 @@ class AdminStudyGroupController extends Controller
             })
             ->values();
 
-        $mainQuestGrades = $questHistory
-            ->where('quest_type', \App\Models\Quest::TYPE_MAIN)
-            ->pluck('grade')
-            ->filter(fn ($grade) => $grade !== null);
-        $mainQuestAverage = $quests->where('quest_type', \App\Models\Quest::TYPE_MAIN)->count() > 0
-            ? round($mainQuestGrades->sum() / $quests->where('quest_type', \App\Models\Quest::TYPE_MAIN)->count(), 1)
+        $mainQuests = $quests->where('quest_type', \App\Models\Quest::TYPE_MAIN)->values();
+        $questGroups = QuestGroup::query()
+            ->where('study_group_id', (int) $group->id)
+            ->ordered()
+            ->get(['id', 'name', 'weight_percent', 'sort_order'])
+            ->map(fn (QuestGroup $questGroup) => [
+                'id' => (int) $questGroup->id,
+                'name' => (string) $questGroup->name,
+                'weight_percent' => (int) $questGroup->weight_percent,
+                'sort_order' => (int) $questGroup->sort_order,
+            ])->values()->all();
+
+        $gradesByQuestId = [];
+        foreach ($mainQuests as $quest) {
+            $attempts = $submissions->get($quest->id, collect());
+            $effective = $this->effectiveAttempt(
+                $attempts,
+                (string) ($quest->grading_attempt ?? \App\Models\Quest::GRADE_HIGHEST)
+            );
+
+            if ($effective !== null && $effective->grade !== null) {
+                $gradesByQuestId[(int) $quest->id] = (int) $effective->grade;
+            }
+        }
+
+        $gradeStats = app(QuestGradeAggregator::class)->compute(
+            $mainQuests->map(fn ($quest) => [
+                'id' => (int) $quest->id,
+                'study_group_id' => (int) $group->id,
+                'quest_group_id' => $quest->quest_group_id,
+            ])->all(),
+            $gradesByQuestId,
+            [(int) $group->id => $questGroups],
+        );
+        $classGradeStats = $gradeStats['classes'][(int) $group->id] ?? [];
+
+        $mainQuestAverage = $mainQuests->isNotEmpty()
+            ? (float) ($classGradeStats['total'] ?? 0)
             : 0.0;
 
         $events = Event::query()
@@ -355,12 +416,15 @@ class AdminStudyGroupController extends Controller
         $attendancePercentage = $events->count() > 0
             ? round(($attendanceHistory->where('status', 'present')->count() / $events->count()) * 100, 1)
             : 0.0;
-        $performanceAverage = round(($attendancePercentage * 0.3) + ($mainQuestAverage * 0.7), 1);
+        [$attendanceWeight, $questWeight] = $this->performanceWeights($group);
+        $performanceAverage = round((($attendancePercentage * $attendanceWeight) + ($mainQuestAverage * $questWeight)) / 100, 1);
 
         return Inertia::render('Redesign/AdminDashboard/StudentPerformance', [
             'group' => [
                 'uuid' => (string) $group->uuid,
                 'name' => (string) $group->name,
+                'attendance_weight_percent' => $attendanceWeight,
+                'quest_weight_percent' => $questWeight,
             ],
             'student' => [
                 'id' => (int) $student->id,
@@ -378,8 +442,13 @@ class AdminStudyGroupController extends Controller
                 'performance_average' => $performanceAverage,
                 'status' => $performanceAverage < 75 ? 'needs_attention' : 'safe',
                 'quests_completed' => (int) $questHistory->where('attempts', '>', 0)->count(),
-                'total_main_quests' => (int) $quests->where('quest_type', \App\Models\Quest::TYPE_MAIN)->count(),
+                'total_main_quests' => (int) $mainQuests->count(),
                 'events_total' => (int) $events->count(),
+                'quest_weighted' => (bool) ($classGradeStats['weighted'] ?? false),
+                'quest_weight_total' => (int) ($classGradeStats['weight_total'] ?? 0),
+                'quest_groups' => $classGradeStats['groups'] ?? [],
+                'attendance_weight_percent' => $attendanceWeight,
+                'quest_weight_percent' => $questWeight,
             ],
             'questHistory' => $questHistory,
             'attendanceHistory' => $attendanceHistory,
@@ -758,7 +827,26 @@ class AdminStudyGroupController extends Controller
             ->where('quest_type', 'main')
             ->publishedForAverage()
             ->orderBy('title')
-            ->get(['id', 'title', 'quest_type']);
+            ->get(['id', 'title', 'quest_type', 'quest_group_id']);
+
+        $questGroups = QuestGroup::query()
+            ->where('study_group_id', (int) $group->id)
+            ->ordered()
+            ->get(['id', 'name', 'weight_percent', 'sort_order'])
+            ->map(fn (QuestGroup $questGroup) => [
+                'id' => (int) $questGroup->id,
+                'name' => (string) $questGroup->name,
+                'weight_percent' => (int) $questGroup->weight_percent,
+                'sort_order' => (int) $questGroup->sort_order,
+            ])->values()->all();
+
+        $questRows = $quests->map(fn ($quest) => [
+            'id' => (int) $quest->id,
+            'study_group_id' => (int) $group->id,
+            'quest_group_id' => $quest->quest_group_id,
+        ])->all();
+
+        $aggregator = app(QuestGradeAggregator::class);
 
         $totalQuests = $quests->count();
         $questIds = $quests->pluck('id')->all();
@@ -792,22 +880,24 @@ class AdminStudyGroupController extends Controller
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ];
 
-        $callback = function () use ($members, $quests, $gradeMap, $totalQuests) {
+        $callback = function () use ($members, $quests, $questGroups, $questRows, $aggregator, $gradeMap, $totalQuests, $group) {
             $out = fopen('php://output', 'w');
 
-            // Header row: kolom tetap + satu kolom per quest
+            // Header row: kolom tetap + satu kolom per quest + satu kolom per kelompok
             $header = ['Nama', 'Username', 'Level', 'EXP', 'Gold'];
             foreach ($quests as $quest) {
                 $header[] = $quest->title;
             }
+            foreach ($questGroups as $questGroup) {
+                $header[] = $questGroup['name'] . ' (' . $questGroup['weight_percent'] . '%)';
+            }
             $header[] = 'Total Quest';
             $header[] = 'Quest Dikerjakan';
-            $header[] = 'Rata-rata Grade';
+            $header[] = 'Nilai Kelas';
             fputcsv($out, $header);
 
             foreach ($members as $user) {
                 $userGrades = $gradeMap[$user->id] ?? [];
-                $gradeSum = 0;
                 $submittedCount = 0;
 
                 $row = [$user->name, $user->username, $user->level, $user->exp, $user->gold];
@@ -816,14 +906,26 @@ class AdminStudyGroupController extends Controller
                     if (array_key_exists($quest->id, $userGrades)) {
                         $grade = (int) ($userGrades[$quest->id] ?? 0);
                         $row[] = $grade;
-                        $gradeSum += $grade;
                         $submittedCount++;
                     } else {
                         $row[] = '';
                     }
                 }
 
-                $avg = $totalQuests > 0 ? round($gradeSum / $totalQuests, 1) : 0;
+                $gradeStats = $aggregator->compute(
+                    $questRows,
+                    $userGrades,
+                    [(int) $group->id => $questGroups],
+                );
+                $classStats = $gradeStats['classes'][(int) $group->id] ?? [];
+                $groupScores = collect($classStats['groups'] ?? [])
+                    ->keyBy(fn (array $groupRow) => $groupRow['group_id'] === null ? 'ungrouped' : (int) $groupRow['group_id']);
+
+                foreach ($questGroups as $questGroup) {
+                    $row[] = (float) ($groupScores->get((int) $questGroup['id'])['score'] ?? 0);
+                }
+
+                $avg = (float) ($classStats['total'] ?? 0);
                 $row[] = $totalQuests;
                 $row[] = $submittedCount;
                 $row[] = $avg;
@@ -1004,10 +1106,10 @@ class AdminStudyGroupController extends Controller
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
-        $mainQuests = \App\Models\Quest::query()
+        $mainQuests = Quest::query()
             ->where('study_group_id', (int) $group->id)
             ->where('quest_type', 'main')
-            ->get(['id', 'grading_attempt']);
+            ->get(['id', 'quest_group_id', 'grading_attempt']);
         $mainQuestIds = $mainQuests->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         $presentCountByUser = empty($eventIds)
@@ -1020,41 +1122,63 @@ class AdminStudyGroupController extends Controller
                 ->groupBy('user_id')
                 ->pluck('total', 'user_id');
 
-        $gradeSumByUser = collect();
+        $gradesByUserQuest = [];
         if (! empty($mainQuestIds)) {
             $questStrategies = $mainQuests->keyBy('id');
-            $gradeSumByUser = \App\Models\Submission::query()
+            \App\Models\Submission::query()
                 ->whereIn('user_id', $studentIds)
                 ->whereIn('quest_id', $mainQuestIds)
                 ->whereIn('status', [\App\Models\Submission::STATUS_APPROVED, \App\Models\Submission::STATUS_REJECTED])
                 ->get(['id', 'user_id', 'quest_id', 'attempt_number', 'grade', 'status'])
                 ->groupBy(fn ($submission) => "{$submission->user_id}:{$submission->quest_id}")
-                ->map(function ($attempts) use ($questStrategies) {
+                ->each(function ($attempts, $key) use ($questStrategies, &$gradesByUserQuest) {
                     $quest = $questStrategies->get((int) $attempts->first()->quest_id);
-                    return (float) ($this->effectiveAttempt(
+                    $grade = (float) ($this->effectiveAttempt(
                         $attempts,
                         (string) ($quest?->grading_attempt ?? \App\Models\Quest::GRADE_HIGHEST)
                     )?->grade ?? 0);
-                })
-                ->reduce(function ($totals, $grade, $key) {
-                    $userId = (int) explode(':', $key, 2)[0];
-                    $totals[$userId] = (float) ($totals[$userId] ?? 0) + (float) $grade;
-                    return $totals;
-                }, collect());
+                    [$userId, $questId] = array_map('intval', explode(':', (string) $key, 2));
+                    $gradesByUserQuest[$userId][$questId] = $grade;
+                });
         }
+
+        $questGroupsByClass = QuestGroup::query()
+            ->where('study_group_id', (int) $group->id)
+            ->ordered()
+            ->get(['id', 'name', 'weight_percent', 'sort_order'])
+            ->map(fn (QuestGroup $questGroup) => [
+                'id' => (int) $questGroup->id,
+                'name' => (string) $questGroup->name,
+                'weight_percent' => (int) $questGroup->weight_percent,
+                'sort_order' => (int) $questGroup->sort_order,
+            ])->values()->all();
+
+        $questRows = $mainQuests->map(fn (Quest $quest) => [
+            'id' => (int) $quest->id,
+            'study_group_id' => (int) $group->id,
+            'quest_group_id' => $quest->quest_group_id,
+        ])->all();
+
+        $aggregator = app(QuestGradeAggregator::class);
 
         $totalEvents = count($eventIds);
         $totalMainQuests = count($mainQuestIds);
+        [$attendanceWeight, $questWeight] = $this->performanceWeights($group);
 
         return $students
-            ->map(function (User $student) use ($presentCountByUser, $gradeSumByUser, $totalEvents, $totalMainQuests) {
+            ->map(function (User $student) use ($presentCountByUser, $gradesByUserQuest, $questRows, $questGroupsByClass, $aggregator, $group, $totalEvents, $totalMainQuests, $attendanceWeight, $questWeight) {
                 $attendanceRate = $totalEvents > 0
                     ? round(((int) ($presentCountByUser[$student->id] ?? 0) / $totalEvents) * 100, 1)
                     : 0.0;
-                $mainQuestAverage = $totalMainQuests > 0
-                    ? round(((float) ($gradeSumByUser[$student->id] ?? 0) / $totalMainQuests), 1)
-                    : 0.0;
-                $performanceAverage = round(($attendanceRate * 0.3) + ($mainQuestAverage * 0.7), 1);
+
+                $gradeStats = $aggregator->compute(
+                    $questRows,
+                    $gradesByUserQuest[(int) $student->id] ?? [],
+                    [(int) $group->id => $questGroupsByClass],
+                );
+                $classStats = $gradeStats['classes'][(int) $group->id] ?? [];
+                $mainQuestAverage = $totalMainQuests > 0 ? (float) $gradeStats['total'] : 0.0;
+                $performanceAverage = round((($attendanceRate * $attendanceWeight) + ($mainQuestAverage * $questWeight)) / 100, 1);
 
                 return [
                     'id' => (int) $student->id,
@@ -1063,6 +1187,8 @@ class AdminStudyGroupController extends Controller
                     'attendance_percentage' => $attendanceRate,
                     'main_quest_average' => $mainQuestAverage,
                     'performance_average' => $performanceAverage,
+                    'quest_weighted' => (bool) ($classStats['weighted'] ?? false),
+                    'quest_groups' => $classStats['groups'] ?? [],
                     'status' => $performanceAverage < 75
                         ? 'needs_attention'
                         : 'safe',
@@ -1070,6 +1196,17 @@ class AdminStudyGroupController extends Controller
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * @return array{0:int,1:int} [bobot kehadiran, bobot quest]
+     */
+    private function performanceWeights(StudyGroup $group): array
+    {
+        $attendance = (int) ($group->attendance_weight_percent ?? 30);
+        $attendance = max(0, min(100, $attendance));
+
+        return [$attendance, 100 - $attendance];
     }
 
     private function effectiveAttempt(\Illuminate\Support\Collection $attempts, string $strategy): ?\App\Models\Submission

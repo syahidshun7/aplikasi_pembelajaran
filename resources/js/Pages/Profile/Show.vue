@@ -4,6 +4,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PublicProfileLayout from '@/Layouts/PublicProfileLayout.vue';
 import CreationCard from '@/Components/Creations/CreationCard.vue';
 import ConfigSkinRenderer from '@/Components/ProfileSkins/ConfigSkinRenderer.vue';
+import LevelEmblem from '@/Components/LevelEmblem.vue';
+import { badgeImageFor } from '@/Utils/levelBadge';
 import { toast } from '@/Utils/Alert';
 
 const props = defineProps({
@@ -40,18 +42,6 @@ const props = defineProps({
     },
 });
 
-const skinVars = computed(() => {
-    const s = props.activeSkin;
-    if (!s) return {};
-    return {
-        '--skin-gradient': s.hero_gradient,
-        '--skin-accent': s.accent_color,
-        '--skin-border': s.border_color,
-        '--skin-glow': s.glow_color,
-        '--skin-stat-bg': s.stat_panel_bg,
-        '--skin-text': s.text_primary,
-    };
-});
 const skinTemplate = computed(() => String(props.activeSkin?.template_key || 'default'));
 const skinRendererType = computed(() => {
     if (props.activeSkin?.renderer_type) {
@@ -70,6 +60,7 @@ const withCacheVersion = (url, version) => {
 const projectFrame = ref(null);
 const projectPostTimers = ref([]);
 const usesProjectSkinLayout = computed(() => skinRendererType.value === 'project_static' && Boolean(props.activeSkin?.project_entry_path));
+const usesDefaultProfileLayout = computed(() => !usesProjectSkinLayout.value && !usesConfigSkinLayout.value && !usesCustomSkinLayout.value);
 const projectSkinUrl = computed(() => withCacheVersion(assetUrl(props.activeSkin?.project_entry_path), props.activeSkin?.updated_at || props.activeSkin?.id));
 const profilePhotoUrl = computed(() => {
     if (props.user?.profile_photo) {
@@ -110,6 +101,8 @@ const profileStats = computed(() => ({
 const projectProfilePayload = computed(() => ({
     type: 'dooptech:profile-skin-data',
     user: props.user,
+    badge: props.user?.level_progress?.badge || null,
+    badgeImage: badgeImageFor(props.user?.level_progress?.badge),
     activeSkin: props.activeSkin,
     stats: profileStats.value,
     classAverages: props.classAverages,
@@ -133,6 +126,7 @@ const userGold = computed(() => Number(props.user?.gold ?? 0));
 const userLvl = computed(() => Number(props.user?.lvl ?? 1));
 const levelProgress = computed(() => props.user?.level_progress || {});
 const userLevelTitle = computed(() => levelProgress.value?.title || 'Novice');
+const userBadge = computed(() => levelProgress.value?.badge || null);
 const userExpProgress = computed(() => Number(levelProgress.value?.progress_percent ?? 0));
 const userExpInLevel = computed(() => Number(levelProgress.value?.exp_in_level ?? 0));
 const userExpNeeded = computed(() => Number(levelProgress.value?.exp_needed ?? 0));
@@ -291,7 +285,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PublicProfileLayout :full-bleed="usesProjectSkinLayout" :hide-footer="usesProjectSkinLayout">
+    <PublicProfileLayout :full-bleed="usesProjectSkinLayout" :hide-footer="usesProjectSkinLayout" :light-surface="usesDefaultProfileLayout">
         <Head :title="`${user.username || user.name} | Profile`" />
 
         <div v-if="usesProjectSkinLayout" class="project-skin-shell">
@@ -356,14 +350,20 @@ onBeforeUnmount(() => {
                             {{ user.bio || 'Profil publik adventurer ini sedang memakai cosmetic skin khusus dari shop.' }}
                         </p>
 
-                        <div class="skin-progress">
-                            <div class="skin-progress__bar" :style="{ width: `${userExpProgress}%` }" />
-                        </div>
-                        <div class="skin-progress-caption">
-                            <span>LVL {{ userLvl }} / {{ userLevelTitle }}</span>
-                            <span v-if="!userIsMaxLevel">EXP {{ userExpInLevel }} / {{ userExpNeeded }}</span>
-                            <span v-else>MAX LEVEL</span>
-                            <span>{{ userGold }} G</span>
+                        <div class="skin-level-row">
+                            <div class="skin-level-progress">
+                                <div class="skin-progress">
+                                    <div class="skin-progress__bar" :style="{ width: `${userExpProgress}%` }" />
+                                </div>
+                                <div class="skin-progress-caption">
+                                    <span>LVL {{ userLvl }} / {{ userLevelTitle }}</span>
+                                    <span v-if="!userIsMaxLevel">EXP {{ userExpInLevel }} / {{ userExpNeeded }}</span>
+                                    <span v-else>MAX LEVEL</span>
+                                    <span>{{ userGold }} G</span>
+                                </div>
+                            </div>
+
+                            <LevelEmblem v-if="userBadge" :badge="userBadge" :size="64" class="skin-level-emblem" />
                         </div>
                     </div>
                 </div>
@@ -446,243 +446,250 @@ onBeforeUnmount(() => {
             </section>
         </div>
 
-        <div v-else class="user-page-shell space-y-6 font-['Press_Start_2P'] text-[10px] leading-relaxed text-[#4ed4d4] md:space-y-8" :style="skinVars">
-            <section class="profile-hero">
-                <div class="profile-hero__glow" />
+        <div v-else class="portfolio-page">
+            <section class="portfolio-hero">
+                <div class="portfolio-hero__topline">
+                    <p class="portfolio-eyebrow">Public Adventurer File</p>
+                    <span class="portfolio-tag">ID // {{ user.id }}</span>
+                </div>
 
-                <div class="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
-                        <div class="avatar-shell">
+                <div class="portfolio-hero__grid">
+                    <div class="portfolio-avatar-zone">
+                        <div class="portfolio-avatar">
                             <img
                                 v-if="user.profile_photo"
                                 :src="`/storage/${user.profile_photo}`"
                                 :alt="user.username || user.name"
-                                class="h-full w-full object-cover"
                             >
                             <img
                                 v-else
                                 :src="`https://api.dicebear.com/7.x/pixel-art/svg?seed=${user.username || user.name || 'guild-member'}`"
                                 :alt="user.username || user.name"
-                                class="h-full w-full object-cover"
                             >
                         </div>
+                        <span class="portfolio-avatar-label">{{ userLevelTitle }}</span>
+                    </div>
 
-                        <div class="space-y-3">
-                            <div class="space-y-1">
-                                <p class="text-[7px] uppercase tracking-[0.3em] text-cyan-300/80">Visited Adventurer</p>
-                                <h1 class="break-words text-base uppercase italic tracking-tight text-white sm:text-xl">
-                                    {{ user.username || user.name }}
-                                </h1>
-                                <div class="flex flex-wrap items-center gap-2 text-[7px] uppercase text-slate-400">
-                                    <span class="rounded border border-cyan-500/50 px-2 py-1 text-cyan-200">{{ roleLabel }}</span>
-                                    <span v-if="user.location">{{ user.location }}</span>
-                                    <span v-if="user.experience">{{ user.experience }}</span>
-                                </div>
-                            </div>
+                    <div class="portfolio-identity">
+                        <p class="portfolio-kicker">Visited Adventurer</p>
+                        <h1 class="portfolio-name">{{ user.username || user.name }}</h1>
 
-                            <p class="max-w-3xl text-[8px] uppercase leading-relaxed text-slate-300">
-                                {{ user.bio || 'Adventurer profile connected to the Hall of Creations. Explore their best public artifacts and current job path.' }}
-                            </p>
+                        <div class="portfolio-chips">
+                            <span class="portfolio-chip portfolio-chip--role">{{ roleLabel }}</span>
+                            <span v-if="user.location" class="portfolio-chip">{{ user.location }}</span>
+                            <span v-if="user.experience" class="portfolio-chip">{{ user.experience }}</span>
+                        </div>
+
+                        <p class="portfolio-bio">
+                            {{ user.bio || 'Adventurer profile connected to the Hall of Creations. Explore their best public artifacts and current job path.' }}
+                        </p>
+
+                        <div class="portfolio-actions">
+                            <Link :href="route('hall.creations.index')" class="portfolio-btn portfolio-btn--primary">
+                                Hall of Creations
+                            </Link>
+                            <Link :href="route('lobby')" class="portfolio-btn portfolio-btn--ghost">
+                                Leaderboard
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="portfolio-level">
+                    <div class="portfolio-level__progress">
+                        <div class="portfolio-progress">
+                            <div class="portfolio-progress__bar" :style="{ width: `${userExpProgress}%` }" />
+                        </div>
+
+                        <div class="portfolio-progress__caption">
+                            <span>LVL {{ userLvl }} — {{ userLevelTitle }}</span>
+                            <span v-if="!userIsMaxLevel">EXP {{ userExpInLevel }} / {{ userExpNeeded }}</span>
+                            <span v-else>MAX LEVEL</span>
+                            <span>{{ userGold }} G</span>
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-                        <Link :href="route('lobby')" class="pixel-link">
-                            Leaderboard
-                        </Link>
-                        <Link :href="route('hall.creations.index')" class="pixel-link pixel-link--alt">
-                            Hall of Creations
-                        </Link>
-                    </div>
-                </div>
-
-                <div class="relative z-10 mt-5 space-y-2">
-                    <div class="h-4 overflow-hidden border-2 border-slate-700 bg-black/60 p-[2px]">
-                        <div
-                            class="h-full bg-cyan-500 shadow-[0_0_12px_rgba(34,211,238,0.7)] transition-all duration-700"
-                            :style="{ width: `${userExpProgress}%` }"
-                        />
-                    </div>
-
-                    <div class="flex flex-wrap justify-between gap-2 text-[7px] uppercase text-slate-400">
-                        <span>LVL. {{ userLvl }} — {{ userLevelTitle }}</span>
-                        <span v-if="!userIsMaxLevel">EXP {{ userExpInLevel }} / {{ userExpNeeded }}</span>
-                        <span v-else>MAX LEVEL</span>
-                        <span>{{ userGold }} G</span>
-                    </div>
+                    <LevelEmblem v-if="userBadge" :badge="userBadge" :size="64" variant="light" class="portfolio-level__emblem" />
                 </div>
             </section>
 
-            <section class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <article class="stat-panel">
-                    <p class="stat-label">Overall Grade AVG</p>
-                    <div class="flex items-end justify-between gap-3">
-                        <span class="stat-value text-emerald-300">{{ averageGrade || 0 }}%</span>
-                        <span class="stat-hint">QUEST SCORE</span>
+            <section class="portfolio-stats" aria-label="Profile statistics">
+                <article class="portfolio-stat">
+                    <p class="portfolio-stat__label">Overall Grade AVG</p>
+                    <div class="portfolio-stat__row">
+                        <span class="portfolio-stat__value portfolio-stat__value--emerald">{{ averageGrade || 0 }}%</span>
+                        <span class="portfolio-stat__hint">Quest Score</span>
                     </div>
                 </article>
 
-                <article class="stat-panel">
-                    <p class="stat-label">Quests Completed</p>
-                    <div class="flex items-end justify-between gap-3">
-                        <span class="stat-value text-cyan-300">{{ totalCompleted || 0 }}</span>
-                        <span class="stat-hint">FINISHED LOGS</span>
+                <article class="portfolio-stat">
+                    <p class="portfolio-stat__label">Quests Completed</p>
+                    <div class="portfolio-stat__row">
+                        <span class="portfolio-stat__value portfolio-stat__value--teal">{{ totalCompleted || 0 }}</span>
+                        <span class="portfolio-stat__hint">Finished Logs</span>
                     </div>
                 </article>
 
-                <article class="stat-panel">
-                    <p class="stat-label">Public Creations</p>
-                    <div class="flex items-end justify-between gap-3">
-                        <span class="stat-value text-amber-300">{{ creationCount }}</span>
-                        <span class="stat-hint">VISIBLE WORKS</span>
+                <article class="portfolio-stat">
+                    <p class="portfolio-stat__label">Public Creations</p>
+                    <div class="portfolio-stat__row">
+                        <span class="portfolio-stat__value portfolio-stat__value--amber">{{ creationCount }}</span>
+                        <span class="portfolio-stat__hint">Visible Works</span>
                     </div>
                 </article>
 
-                <article class="stat-panel">
-                    <p class="stat-label">Appreciations</p>
-                    <div class="flex items-end justify-between gap-3">
-                        <span class="stat-value text-rose-300">{{ appreciationCount }}</span>
-                        <span class="stat-hint">FROM HALL</span>
+                <article class="portfolio-stat">
+                    <p class="portfolio-stat__label">Appreciations</p>
+                    <div class="portfolio-stat__row">
+                        <span class="portfolio-stat__value portfolio-stat__value--rose">{{ appreciationCount }}</span>
+                        <span class="portfolio-stat__hint">From Hall</span>
                     </div>
                 </article>
             </section>
 
-            <section class="rpg-panel border-cyan-500/30 bg-[#0f172a]/70">
-                <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/30 pb-3">
-                    <h2 class="text-[8px] uppercase tracking-[0.2em] text-cyan-300">Average Grade Per Class</h2>
-                    <span class="text-[6px] uppercase text-slate-500">Per-class breakdown</span>
-                </div>
+            <section class="portfolio-panel">
+                <header class="portfolio-panel__head">
+                    <div>
+                        <p class="portfolio-panel__eyebrow">Academic Log</p>
+                        <h2 class="portfolio-panel__title">Average Grade Per Class</h2>
+                    </div>
+                    <span class="portfolio-panel__meta">Per-class breakdown</span>
+                </header>
 
-                <div v-if="classAverageItems.length > 0" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div v-if="classAverageItems.length > 0" class="portfolio-class-grid">
                     <article
                         v-for="classItem in classAverageItems"
                         :key="`${classItem.study_group_id ?? 'general'}-${classItem.class_name}`"
-                        class="border border-slate-700 bg-black/30 p-3"
+                        class="portfolio-class-card"
                     >
-                        <p class="text-[7px] uppercase text-white">{{ classItem.class_name }}</p>
-                        <div class="mt-2 flex items-end justify-between gap-2">
-                            <span class="text-[11px] font-bold text-emerald-300">{{ classItem.average_grade ?? 0 }}%</span>
-                            <span class="text-[6px] uppercase text-slate-500">{{ classItem.total_quests ?? 0 }} Quest</span>
+                        <p class="portfolio-class-card__name">
+                            {{ classItem.class_name }}
+                            <span v-if="classItem.weighted" class="portfolio-pill portfolio-pill--emerald">Berbobot</span>
+                        </p>
+                        <div class="portfolio-class-card__score">
+                            <span class="portfolio-class-card__value">{{ classItem.average_grade ?? 0 }}%</span>
+                            <span class="portfolio-class-card__meta">{{ classItem.total_quests ?? 0 }} Quest</span>
                         </div>
-                        <p class="mt-2 text-[6px] uppercase text-slate-500">
+                        <p class="portfolio-class-card__meta">
                             Completed {{ classItem.completed_quests ?? 0 }} / {{ classItem.total_quests ?? 0 }}
                         </p>
+                        <div v-if="classItem.weighted" class="portfolio-class-card__groups">
+                            <p class="portfolio-class-card__groups-title">Rincian kelompok</p>
+                            <div
+                                v-for="groupRow in classItem.groups"
+                                :key="groupRow.group_id ?? 'ungrouped'"
+                                class="portfolio-class-card__group-row"
+                            >
+                                <span>
+                                    {{ groupRow.name }}
+                                    <span class="portfolio-muted">· {{ groupRow.weight_percent }}% · {{ groupRow.completed_count }}/{{ groupRow.quest_count }}</span>
+                                </span>
+                                <span :class="groupRow.is_ungrouped ? 'portfolio-muted' : 'portfolio-score'">{{ groupRow.score }}</span>
+                            </div>
+                        </div>
                     </article>
                 </div>
 
-                <p v-else class="text-[7px] uppercase text-slate-500">
+                <p v-else class="portfolio-empty-copy">
                     Belum ada data quest per kelas.
                 </p>
             </section>
 
-            <section class="grid grid-cols-12 gap-6">
-                <div class="col-span-12 xl:col-span-9">
-                    <div class="rpg-panel h-full">
-                        <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-4">
+            <section class="portfolio-content">
+                <div class="portfolio-content__main">
+                    <section class="portfolio-panel portfolio-panel--showcase">
+                        <header class="portfolio-panel__head">
                             <div>
-                                <p class="text-[7px] uppercase tracking-[0.28em] text-cyan-300/80">Best Visit Scenario</p>
-                                <h2 class="text-[11px] uppercase tracking-[0.18em] text-white">Creator Showcase</h2>
+                                <p class="portfolio-panel__eyebrow">Best Visit Scenario</p>
+                                <h2 class="portfolio-panel__title">Creator Showcase</h2>
                             </div>
-                            <span class="text-[7px] uppercase text-slate-500">Public artifacts from this profile</span>
-                        </div>
+                            <span class="portfolio-panel__meta">Public artifacts from this profile</span>
+                        </header>
 
-                        <div v-if="creationItems.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <div v-if="creationItems.length > 0" class="portfolio-creation-grid">
                             <CreationCard
                                 v-for="creation in creationItems"
                                 :key="creation.id"
                                 :creation="creation"
                                 :busy="togglingId === Number(creation.id)"
+                                variant="light"
                                 @open="openDetail"
                                 @appreciate="toggleAppreciation"
                                 @insight="openInsight"
                             />
                         </div>
 
-                        <div v-else class="empty-panel">
-                            <p class="text-[11px] uppercase text-slate-500">No public creations yet</p>
-                            <p class="mt-2 max-w-xl text-[8px] uppercase leading-relaxed text-slate-600">
+                        <div v-else class="portfolio-empty">
+                            <p class="portfolio-empty__title">No public creations yet</p>
+                            <p class="portfolio-empty__copy">
                                 Profil ini belum menampilkan creation publik di Hall of Creations.
                             </p>
                         </div>
-                    </div>
+                    </section>
                 </div>
 
-                <div class="col-span-12 xl:col-span-3 space-y-6">
-                    <aside class="rpg-panel border-indigo-500/40 bg-indigo-950/20">
-                        <h3 class="mb-4 border-b border-indigo-800 pb-3 text-[8px] uppercase tracking-[0.22em] text-indigo-300">
-                            Jobs Status
-                        </h3>
+                <aside class="portfolio-content__side">
+                    <section class="portfolio-panel">
+                        <h3 class="portfolio-side-title">Job Module</h3>
 
-                        <div class="overflow-hidden border border-indigo-500/40 bg-black/35">
-                            <div class="flex h-[160px] items-center justify-center border-b border-indigo-500/30 bg-[#0d1117]">
-                                <img
-                                    v-if="user.job_emblem_path"
-                                    :src="`/storage/${user.job_emblem_path}`"
-                                    :alt="`${user.job_name} emblem`"
-                                    class="h-full w-full object-cover"
-                                >
-                                <img
-                                    v-else
-                                    src="/images/logo.png"
-                                    alt="default job"
-                                    class="h-16 w-16 object-contain opacity-80"
-                                >
-                            </div>
-
-                            <div class="space-y-2 p-3">
-                                <p class="text-[7px] uppercase text-slate-500">Current Path</p>
-                                <p class="text-[8px] uppercase leading-relaxed text-white">
-                                    {{ user.job_name || 'Unassigned Job' }}
-                                </p>
-                            </div>
+                        <div class="portfolio-job-art">
+                            <img
+                                v-if="user.job_emblem_path"
+                                :src="`/storage/${user.job_emblem_path}`"
+                                :alt="`${user.job_name} emblem`"
+                            >
+                            <img
+                                v-else
+                                src="/images/logo.png"
+                                alt="default job"
+                            >
                         </div>
-                    </aside>
 
-                    <aside class="rpg-panel border-emerald-500/30 bg-emerald-950/10">
-                        <h3 class="mb-4 border-b border-emerald-800/70 pb-3 text-[8px] uppercase tracking-[0.22em] text-emerald-300">
-                            Profile Notes
-                        </h3>
+                        <div class="portfolio-job-meta">
+                            <p class="portfolio-meta-label">Current Path</p>
+                            <p class="portfolio-job-name">{{ user.job_name || 'Unassigned Job' }}</p>
+                        </div>
+                    </section>
 
-                        <div class="space-y-3 text-[7px] uppercase text-slate-400">
+                    <section class="portfolio-panel">
+                        <h3 class="portfolio-side-title">Profile Notes</h3>
+
+                        <div class="portfolio-notes">
                             <div>
-                                <p class="text-slate-500">Display Name</p>
-                                <p class="mt-1 break-words text-white">{{ user.name || user.username }}</p>
+                                <p class="portfolio-meta-label">Display Name</p>
+                                <p class="portfolio-note-value">{{ user.name || user.username }}</p>
                             </div>
 
                             <div v-if="user.location">
-                                <p class="text-slate-500">Location</p>
-                                <p class="mt-1 break-words text-white">{{ user.location }}</p>
+                                <p class="portfolio-meta-label">Location</p>
+                                <p class="portfolio-note-value">{{ user.location }}</p>
                             </div>
 
                             <div v-if="user.experience">
-                                <p class="text-slate-500">Experience</p>
-                                <p class="mt-1 break-words text-white">{{ user.experience }}</p>
+                                <p class="portfolio-meta-label">Experience</p>
+                                <p class="portfolio-note-value">{{ user.experience }}</p>
                             </div>
 
                             <div v-if="userSkills.length > 0">
-                                <p class="text-slate-500">Skills</p>
-                                <div class="mt-2 flex flex-wrap gap-2">
-                                    <span
-                                        v-for="skill in userSkills"
-                                        :key="skill"
-                                        class="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[7px] text-emerald-200"
-                                    >
+                                <p class="portfolio-meta-label">Skills</p>
+                                <div class="portfolio-skills">
+                                    <span v-for="skill in userSkills" :key="skill" class="portfolio-skill">
                                         {{ skill }}
                                     </span>
                                 </div>
                             </div>
 
                             <div v-if="user.bio">
-                                <p class="text-slate-500">Bio</p>
-                                <p class="mt-1 break-words text-[7px] leading-relaxed text-slate-300">{{ user.bio }}</p>
+                                <p class="portfolio-meta-label">Bio</p>
+                                <p class="portfolio-note-value portfolio-note-value--bio">{{ user.bio }}</p>
                             </div>
 
-                            <p v-if="!user.bio && !user.location && !user.experience && userSkills.length === 0" class="leading-relaxed text-slate-500">
+                            <p v-if="!user.bio && !user.location && !user.experience && userSkills.length === 0" class="portfolio-empty-copy">
                                 Belum ada skill publik yang dibagikan di profil ini.
                             </p>
                         </div>
-                    </aside>
-                </div>
+                    </section>
+                </aside>
             </section>
         </div>
     </PublicProfileLayout>
@@ -870,6 +877,22 @@ onBeforeUnmount(() => {
     gap: 0.7rem;
     color: #94a3b8;
     font-size: 7px;
+}
+
+.skin-level-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.skin-level-emblem {
+    flex-shrink: 0;
+}
+
+.skin-level-progress {
+    flex: 1;
+    min-width: 0;
 }
 
 .skin-stat-grid {
@@ -1073,57 +1096,614 @@ onBeforeUnmount(() => {
     }
 }
 
-.profile-hero {
-    @apply relative overflow-hidden border-4 p-6;
-    border-color: var(--skin-border, rgba(6,182,212,0.5));
-    background: var(--skin-gradient, linear-gradient(135deg, #101726 0%, #0f172a 100%));
-    box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.42);
+.portfolio-page {
+    --ink: #122335;
+    --ink-soft: #2f4a5f;
+    --muted: #5b7386;
+    --teal: #087f7f;
+    --teal-deep: #075e63;
+    --teal-soft: #d9eeea;
+    --cream: #fff9ed;
+    --paper: #f4edda;
+    --line: #cbbfa5;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(1rem, 2.4vw, 1.75rem);
+    width: 100%;
+    max-width: 82rem;
+    margin-inline: auto;
+    color: var(--ink);
+    font-family: 'Press Start 2P', cursive;
+    font-size: 10px;
+    line-height: 1.7;
 }
 
-.profile-hero__glow {
-    @apply absolute inset-0;
-    background: radial-gradient(circle at top right, var(--skin-glow, rgba(34,211,238,0.2)), transparent 28%);
+.portfolio-hero,
+.portfolio-panel,
+.portfolio-stat,
+.portfolio-class-card {
+    position: relative;
+    border: 3px solid var(--ink);
+    background: var(--cream);
+    box-shadow: 6px 6px 0 rgba(18, 35, 53, 0.16);
 }
 
-.avatar-shell {
-    @apply h-24 w-24 overflow-hidden border-4 bg-slate-900 sm:h-28 sm:w-28;
-    border-color: var(--skin-accent, #4ed4d4);
-    box-shadow: 0 0 18px var(--skin-glow, rgba(34,211,238,0.28));
+.portfolio-hero {
+    overflow: hidden;
+    padding: clamp(1rem, 3vw, 1.75rem);
+    background:
+        linear-gradient(90deg, rgba(8, 127, 127, 0.05) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(8, 127, 127, 0.05) 1px, transparent 1px),
+        var(--cream);
+    background-size: 20px 20px;
 }
 
-.pixel-link {
-    @apply inline-flex items-center justify-center border-b-4 border-r-4 border-cyan-950 bg-cyan-400 px-3 py-2 text-[8px] uppercase text-black transition-colors hover:bg-cyan-300;
+.portfolio-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 6px;
+    background: repeating-linear-gradient(90deg, var(--teal) 0 12px, #facc15 12px 24px, #be123c 24px 36px);
+    opacity: 0.9;
 }
 
-.pixel-link--alt {
-    @apply border-amber-950 bg-amber-400 hover:bg-amber-300;
+.portfolio-hero__topline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: clamp(0.9rem, 2.4vw, 1.4rem);
+    padding-top: 0.35rem;
 }
 
-.stat-panel {
-    @apply border-2 p-4;
-    border-color: var(--skin-border, #334155);
-    background: var(--skin-stat-bg, rgba(20,27,41,0.9));
-    box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35);
+.portfolio-eyebrow,
+.portfolio-kicker,
+.portfolio-panel__eyebrow,
+.portfolio-stat__label,
+.portfolio-meta-label,
+.portfolio-panel__meta,
+.portfolio-avatar-label,
+.portfolio-stat__hint {
+    font-size: 7px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
 }
 
-.stat-label {
-    @apply mb-3 text-[7px] uppercase tracking-[0.22em] text-slate-500;
+.portfolio-eyebrow,
+.portfolio-panel__eyebrow {
+    color: var(--teal);
 }
 
-.stat-value {
-    @apply text-xl font-bold leading-none;
+.portfolio-tag {
+    border: 2px solid var(--ink);
+    background: #facc15;
+    padding: 0.35rem 0.5rem;
+    color: var(--ink);
+    font-size: 7px;
+    line-height: 1.4;
+    text-transform: uppercase;
 }
 
-.stat-hint {
-    @apply text-[7px] uppercase text-slate-600;
+.portfolio-hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1rem, 3vw, 2rem);
 }
 
-.rpg-panel {
-    @apply relative border-4 border-slate-700 bg-[#141b29]/90 p-5;
-    box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.45);
+.portfolio-avatar-zone {
+    display: grid;
+    justify-items: center;
+    gap: 0.6rem;
 }
 
-.empty-panel {
-    @apply flex min-h-[340px] flex-col items-center justify-center border border-dashed border-slate-700 bg-black/20 px-6 py-10 text-center;
+.portfolio-avatar {
+    width: clamp(104px, 16vw, 148px);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 4px solid var(--teal);
+    background: var(--ink);
+    box-shadow: 5px 5px 0 rgba(8, 127, 127, 0.35);
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+.portfolio-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    image-rendering: pixelated;
+}
+
+.portfolio-avatar-label {
+    border: 2px solid var(--ink);
+    background: var(--teal-soft);
+    padding: 0.3rem 0.5rem;
+    color: var(--teal-deep);
+    text-align: center;
+    line-height: 1.4;
+}
+
+.portfolio-identity {
+    min-width: 0;
+}
+
+.portfolio-kicker {
+    color: var(--teal);
+}
+
+.portfolio-name {
+    margin-top: 0.4rem;
+    color: var(--ink);
+    font-size: clamp(1rem, 2.6vw, 1.65rem);
+    line-height: 1.45;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.portfolio-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.9rem;
+}
+
+.portfolio-chip {
+    border: 2px solid var(--line);
+    background: #fffdf7;
+    padding: 0.35rem 0.5rem;
+    color: var(--ink-soft);
+    font-size: 7px;
+    line-height: 1.4;
+    text-transform: uppercase;
+}
+
+.portfolio-chip--role {
+    border-color: var(--teal);
+    background: var(--teal-soft);
+    color: var(--teal-deep);
+}
+
+.portfolio-bio {
+    max-width: 72ch;
+    margin-top: 0.9rem;
+    color: var(--ink-soft);
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 0.92rem;
+    line-height: 1.65;
+}
+
+.portfolio-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.1rem;
+}
+
+.portfolio-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0.6rem 0.9rem;
+    border: 2px solid var(--teal-deep);
+    background: var(--teal);
+    color: #fff;
+    font-size: 8px;
+    line-height: 1.4;
+    text-transform: uppercase;
+    box-shadow: inset 0 2px #4ed4d4, 0 4px var(--teal-deep);
+    transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.portfolio-btn:hover {
+    background: #066466;
+}
+
+.portfolio-btn:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 2px #4ed4d4, 0 2px var(--teal-deep);
+}
+
+.portfolio-btn--ghost {
+    background: #fffdf7;
+    color: var(--teal-deep);
+    border-color: var(--teal);
+    box-shadow: inset 0 -2px #d9eeea, 0 4px #b9d9d4;
+}
+
+.portfolio-btn--ghost:hover {
+    background: var(--teal-soft);
+}
+
+.portfolio-level {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: clamp(1rem, 2.5vw, 1.5rem);
+    padding-top: clamp(1rem, 2.5vw, 1.4rem);
+    border-top: 2px dashed var(--line);
+}
+
+.portfolio-level__progress {
+    flex: 1;
+    min-width: 0;
+}
+
+.portfolio-level__emblem {
+    flex-shrink: 0;
+}
+
+.portfolio-progress {
+    height: 18px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    padding: 3px;
+}
+
+.portfolio-progress__bar {
+    height: 100%;
+    background: repeating-linear-gradient(90deg, #0aa5a5 0 8px, var(--teal) 8px 10px);
+    transition: width 0.7s ease;
+}
+
+.portfolio-progress__caption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 7px;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.portfolio-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(0.6rem, 1.6vw, 1rem);
+}
+
+.portfolio-stat {
+    padding: clamp(0.75rem, 2vw, 1rem);
+}
+
+.portfolio-stat__label {
+    color: var(--muted);
+}
+
+.portfolio-stat__row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.portfolio-stat__value {
+    color: var(--ink);
+    font-size: clamp(1.1rem, 2.8vw, 1.6rem);
+    line-height: 1;
+}
+
+.portfolio-stat__value--emerald { color: #047857; }
+.portfolio-stat__value--teal { color: #0e7490; }
+.portfolio-stat__value--amber { color: #b45309; }
+.portfolio-stat__value--rose { color: #be123c; }
+
+.portfolio-stat__hint {
+    color: var(--muted);
+    font-size: 7px;
+    text-align: right;
+    line-height: 1.4;
+}
+
+.portfolio-panel {
+    padding: clamp(1rem, 2.6vw, 1.5rem);
+}
+
+.portfolio-panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 2px solid var(--line);
+}
+
+.portfolio-panel__title {
+    margin-top: 0.45rem;
+    color: var(--ink);
+    font-size: clamp(0.72rem, 1.6vw, 0.95rem);
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.portfolio-panel__meta {
+    color: var(--muted);
+    font-size: 7px;
+    text-align: right;
+}
+
+.portfolio-class-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.portfolio-class-card {
+    padding: 0.85rem;
+    background: #fffdf7;
+    box-shadow: 4px 4px 0 rgba(18, 35, 53, 0.1);
+}
+
+.portfolio-class-card__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--ink);
+    font-size: 8px;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.portfolio-pill {
+    border: 1px solid currentColor;
+    padding: 0.15rem 0.3rem;
+    font-size: 7px;
+    line-height: 1.2;
+}
+
+.portfolio-pill--emerald {
+    color: #047857;
+    background: #ecfdf5;
+}
+
+.portfolio-class-card__score {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+}
+
+.portfolio-class-card__value {
+    color: #047857;
+    font-size: 0.95rem;
+    line-height: 1;
+}
+
+.portfolio-class-card__meta {
+    color: var(--muted);
+    font-size: 7px;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.portfolio-class-card__groups {
+    margin-top: 0.7rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+}
+
+.portfolio-class-card__groups-title {
+    color: var(--teal-deep);
+    font-size: 7px;
+    text-transform: uppercase;
+}
+
+.portfolio-class-card__group-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+    color: var(--ink-soft);
+    font-size: 7px;
+    line-height: 1.5;
+}
+
+.portfolio-muted { color: var(--muted); }
+.portfolio-score { color: #047857; }
+
+.portfolio-content {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr);
+    gap: clamp(0.75rem, 2vw, 1.25rem);
+    align-items: start;
+}
+
+.portfolio-content__main,
+.portfolio-content__side {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.75rem, 2vw, 1.25rem);
+    min-width: 0;
+}
+
+.portfolio-panel--showcase {
+    height: 100%;
+}
+
+.portfolio-creation-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+}
+
+.portfolio-empty {
+    display: flex;
+    min-height: 280px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--line);
+    background: #fffdf7;
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.portfolio-empty__title {
+    color: var(--ink);
+    font-size: 9px;
+    text-transform: uppercase;
+}
+
+.portfolio-empty__copy,
+.portfolio-empty-copy {
+    max-width: 34rem;
+    margin-top: 0.6rem;
+    color: var(--muted);
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+
+.portfolio-empty-copy {
+    margin-top: 0;
+}
+
+.portfolio-side-title {
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.7rem;
+    border-bottom: 2px solid var(--line);
+    color: var(--teal-deep);
+    font-size: 8px;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.portfolio-job-art {
+    display: grid;
+    min-height: 160px;
+    place-items: center;
+    overflow: hidden;
+    border: 2px solid var(--line);
+    background: #fffdf7;
+}
+
+.portfolio-job-art img {
+    width: 100%;
+    height: 100%;
+    max-height: 180px;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.portfolio-job-meta {
+    margin-top: 0.8rem;
+    border: 2px solid var(--line);
+    background: #fffdf7;
+    padding: 0.7rem;
+}
+
+.portfolio-meta-label {
+    color: var(--muted);
+    font-size: 7px;
+    line-height: 1.5;
+}
+
+.portfolio-job-name,
+.portfolio-note-value {
+    margin-top: 0.4rem;
+    color: var(--ink);
+    font-size: 9px;
+    line-height: 1.6;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.portfolio-note-value--bio {
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    text-transform: none;
+}
+
+.portfolio-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.portfolio-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.portfolio-skill {
+    border: 2px solid #a7d7c9;
+    background: #ecfdf5;
+    padding: 0.3rem 0.45rem;
+    color: #047857;
+    font-size: 7px;
+    line-height: 1.4;
+    text-transform: uppercase;
+}
+
+@media (max-width: 1200px) {
+    .portfolio-creation-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1100px) {
+    .portfolio-class-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .portfolio-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .portfolio-content__side {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+}
+
+@media (max-width: 720px) {
+    .portfolio-hero__grid {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: start;
+    }
+
+    .portfolio-avatar-zone {
+        justify-items: start;
+    }
+
+    .portfolio-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .portfolio-content__side {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .portfolio-stats,
+    .portfolio-class-grid,
+    .portfolio-creation-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .portfolio-level {
+        gap: 0.6rem;
+    }
+
+    .portfolio-panel__meta {
+        text-align: left;
+    }
 }
 </style>

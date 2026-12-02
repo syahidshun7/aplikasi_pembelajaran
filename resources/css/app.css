@@ -303,6 +303,13 @@
     z-index: 1;
   }
 
+  .nav-profile-badge {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
   .nav-action:hover {
     background:
       linear-gradient(
