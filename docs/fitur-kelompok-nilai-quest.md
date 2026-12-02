@@ -23,7 +23,7 @@ Siswa mendapat 100 di kelompok 1 dan 0 di kelompok 2 → nilai kelas 70.
 
 1. Kelompok bersifat **per kelas** (`study_groups`). Tiap kelas punya daftar kelompok dan bobotnya sendiri.
 2. Bobot harus berjumlah 100 sebelum dianggap valid. UI menolak simpan jika total ≠ 100.
-3. Nilai kelompok = rata-rata nilai quest di kelompok itu; quest yang belum dikerjakan bernilai 0 (sama dengan aturan rata-rata yang berlaku sekarang).
+3. Nilai tiap kelompok = rata-rata nilai quest di kelompok itu; quest yang belum dikerjakan bernilai 0 (sama dengan aturan rata-rata yang berlaku sekarang).
 4. Satu quest hanya boleh berada di satu kelompok.
 4a. Hanya quest bertipe **main** yang boleh masuk kelompok nilai. Quest optional tidak bisa dikelompokkan (assignment lama otomatis dibersihkan).
 5. Quest tanpa kelompok **tidak** masuk nilai kelas; ditampilkan terpisah sebagai "tanpa kelompok" agar guru sadar.
