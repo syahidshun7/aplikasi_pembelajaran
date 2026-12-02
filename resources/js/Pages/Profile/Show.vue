@@ -564,7 +564,6 @@ onBeforeUnmount(() => {
                     >
                         <p class="portfolio-class-card__name">
                             {{ classItem.class_name }}
-                            <span v-if="classItem.weighted" class="portfolio-pill portfolio-pill--emerald">Nilai total</span>
                         </p>
                         <div class="portfolio-class-card__score">
                             <span class="portfolio-class-card__value">{{ classItem.average_grade ?? 0 }}%</span>
@@ -1450,18 +1449,6 @@ onBeforeUnmount(() => {
     font-size: 8px;
     line-height: 1.5;
     text-transform: uppercase;
-}
-
-.portfolio-pill {
-    border: 1px solid currentColor;
-    padding: 0.15rem 0.3rem;
-    font-size: 7px;
-    line-height: 1.2;
-}
-
-.portfolio-pill--emerald {
-    color: #047857;
-    background: #ecfdf5;
 }
 
 .portfolio-class-card__score {
