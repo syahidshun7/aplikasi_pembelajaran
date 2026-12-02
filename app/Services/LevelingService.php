@@ -34,7 +34,7 @@ class LevelingService
         15  => 'Adept',
         20  => 'Skilled',
         25  => 'Expert',
-        30  => 'Veteran',
+        30  => 'Specialist',
         35  => 'Elite',
         40  => 'Master',
         50  => 'Grandmaster',
@@ -77,7 +77,7 @@ class LevelingService
             'color' => '#c4b5fd',
             'icon' => '⬟',
             'tiers' => [
-                30 => 'Veteran',
+                30 => 'Specialist',
                 35 => 'Elite',
                 40 => 'Master',
             ],

@@ -14,7 +14,7 @@ Badge adalah identitas visual yang diturunkan langsung dari level pemain. Badge 
 | Advance | ★ | 15 | Adept | 17.088 | `#93c5fd` |
 | Advance | ★★ | 20 | Skilled | 25.119 | `#93c5fd` |
 | Advance | ★★★ | 25 | Expert | 34.429 | `#93c5fd` |
-| Mahir | ★ | 30 | Veteran | 45.222 | `#c4b5fd` |
+| Mahir | ★ | 30 | Specialist | 45.222 | `#c4b5fd` |
 | Mahir | ★★ | 35 | Elite | 57.733 | `#c4b5fd` |
 | Mahir | ★★★ | 40 | Master | 72.237 | `#c4b5fd` |
 | Ahli | ★ | 50 | Grandmaster | 108.544 | `#fcd34d` |

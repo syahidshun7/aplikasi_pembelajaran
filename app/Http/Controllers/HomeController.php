@@ -727,7 +727,7 @@ private function resolveLeaderboardData(
     };
 
     $globalPlayers = Cache::remember(
-        "home.players.v{$homeCacheVersion}.badge_v2.global.job.{$jobKey}",
+        "home.players.v{$homeCacheVersion}.badge_v3.global.job.{$jobKey}",
         now()->addMinutes(5),
         function () use ($leaderboardBaseQuery, $formatLeaderboardPlayers, $userJobId) {
             $query = $leaderboardBaseQuery();
@@ -745,7 +745,7 @@ private function resolveLeaderboardData(
     );
 
     $classPlayers = Cache::remember(
-        "home.players.v{$homeCacheVersion}.badge_v2.class.group.{$classGroupKey}",
+        "home.players.v{$homeCacheVersion}.badge_v3.class.group.{$classGroupKey}",
         now()->addMinutes(5),
         function () use ($activeClassGroupId) {
             if ($activeClassGroupId <= 0) {

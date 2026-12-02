@@ -11,7 +11,7 @@ test('badge maps level to five families and three tiers', function () {
         14 => ['Pemula', 3, 'Journeyman'],
         15 => ['Advance', 1, 'Adept'],
         25 => ['Advance', 3, 'Expert'],
-        30 => ['Mahir', 1, 'Veteran'],
+        30 => ['Mahir', 1, 'Specialist'],
         40 => ['Mahir', 3, 'Master'],
         50 => ['Ahli', 1, 'Grandmaster'],
         70 => ['Ahli', 3, 'Hero'],
